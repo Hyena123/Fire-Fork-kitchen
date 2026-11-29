@@ -94,6 +94,15 @@ Executed an isolated browser test against the deployed staging application using
 
 **Limitation:** Native iOS Save to Files/PDF output and pagination remain outside this browser-level test. User already confirmed the iPhone cancellation path; do not claim independent validation of their private PDF file.
 
+
+### Chili and tilapia remediation — November 29, 2026
+
+**Implemented on development branch:** Chili stock portions, reserved stock, tomato weights, standard 15 oz bean-can counts, and corresponding cooking-step quantities now scale consistently for the verified authoritative recipe. For a 3.75 lb brisket batch, the original 2–2½ lb baseline produces **3–3.75 cups initial stock**, **0.75–0.94 cup reserved stock**, **2.25–2.81 cups crushed tomatoes (540–675 g)** and **3–4 standard 15 oz bean cans**. The original 15 oz retail package size remains unchanged. Serving instruction no longer promises exactly 7 bowls after scaling; a caution explains rounded whole-can counts. Cooking temperatures and per-batch time guidance are preserved.
+
+**Implemented on development branch:** Lime & Ember Tilapia now asks for **fillet count** and **average ounces per fillet** instead of a single total meat weight. The derived fillet line reflects actual count and size; coating quantities adjust with total estimated fish weight. Whole lime remains one lime with a warning to adjust juice to taste. Original 425°F conventional / 415°F convection settings, 10–12 minute reference and 145°F target are unchanged. This is a recipe-specific workflow; other meat recipes retain their existing scaling inputs.
+
+**Validation:** New regression tests for chili ingredient/step agreement and tilapia count/size. Both candidate and meat-calculator GitHub CI workflows passed on commit `7365264dbfe532d4bf558ee0e6bec09005ea5fea`. Staging update queued at `b2db756daa3913b2b47363bcd2606ea164c39d39`; do not claim live validation until deployed and browser-tested. Existing saved cook snapshots and storage keys unchanged. Authoritative Google Docs were read only and not edited.
+
 ## Release decision
 
 PR #6 remains **draft** until automated and authenticated UAT pass, unsafe quantity conversions are resolved or gated, and user explicitly authorizes the separate production merge. Production source remains `main`.
