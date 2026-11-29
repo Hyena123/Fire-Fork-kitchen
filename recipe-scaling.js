@@ -146,7 +146,7 @@ function modeFor(recipe){
  const name=String(recipe?.name||'');
  if(/\bloaded brisket baked potatoes\b/i.test(name))return 'potatoes';
  if(/\blime\s*&\s*ember shrimp\b/i.test(name))return 'shrimp';
- if(/\b(?:whole turkey|spatchcock chickens?|whole chickens?)\b/i.test(name))return 'birds';
+ if(/\b(?:turkey|spatchcock chickens?|whole chickens?)\b/i.test(name))return 'birds';
  return 'weight';
 }
 function planningDefaults(recipe){
@@ -257,12 +257,20 @@ function scalePlan(recipe,plan,reference){
   const baseline=defaults.referenceCount;
   const scaled=scale(recipe,{min:baseline,max:baseline},count);
   if(scaled.error)return scaled;
-  const countRx=/\b18\s*[-–—]\s*24(?=\s+(?:(?:medium|large)\s+or\s+)?(?:medium|large)?\s*shrimp\b)/gi;
-  const shrimpRewrite=s=>s.replace(countRx,String(count)).replace(/\bmedium or large shrimp\b/gi,plan.size+' shrimp');
+  const shrimpRx=/\b18\s*[-–—]\s*24\s*(?:medium\s+or\s+large\s*)?shrimp\b/gi;
+  const approxLime=()=>{
+   const quarters=Math.max(1,Math.round((.5*count/baseline)*4));
+   const whole=Math.floor(quarters/4),rem=quarters%4;
+   const fraction=['','¼','½','¾'][rem];
+   const qty=whole?(whole+(fraction?' '+fraction:'')):fraction;
+   return 'about '+qty+' '+(quarters>4?'limes':'lime');
+  };
+  const shrimpRewrite=s=>s.replace(shrimpRx,count+' '+plan.size+' shrimp')
+   .replace(/\b½\s+lime\b/gi,approxLime());
   const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
   changed.recipe.serve=String(plan.people);
   changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
-  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes('18–24 medium or large shrimp')),'Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
+  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes('18–24 medium or large shrimp')),'The lime amount is rounded to a practical quarter-lime measure.','Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
  }
