@@ -152,7 +152,7 @@ function modeFor(recipe){
 function planningDefaults(recipe){
  const mode=modeFor(recipe),ingredients=recipe?.ingredients||[];
  if(mode==='birds'){
-  const first=ingredients.find(x=>/\b(?:turkey|chicken|birds?)\b/i.test(x)&&/\blb\b/i.test(x))||'';
+  const first=ingredients.find(x=>/\b(?:turkeys?|chickens?|birds?)\b/i.test(x)&&/\blb\b/i.test(x))||'';
   const count=Number(/^\s*(\d+)\b/.exec(first)?.[1]||1);
   const r=first.match(/(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*lb\s*each/i);
   const single=/(\d+(?:\.\d+)?)\s*lb\b/i.exec(first);
@@ -231,6 +231,7 @@ function scalePlan(recipe,plan,reference){
   changed.recipe.scaleInfo={kind:'batch',message:'Cook each bird to its verified internal-temperature targets. More birds may require separate batches or a larger cooker; do not multiply per-bird cooking time by the bird count. Size affects cooking time, so begin temperature checks early.',originalTime:true};
   if(plan.birds>oldCount)changed.warnings.push('Check cooker/grate capacity and airflow before cooking '+plan.birds+' birds.');
   changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Individual meat weights and piece counts|Ingredient quantity needs manual review:.*(?:chicken|turkey)/i.test(w)))];
+  if((recipe.ingredients||[]).some(x=>/salt.*quantity not recorded/i.test(x)))changed.recipe.scaleWarnings.push('Dry-brine salt amount is not recorded in this recipe; no amount can be calculated.');
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
  }
@@ -259,7 +260,7 @@ function scalePlan(recipe,plan,reference){
   const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
   changed.recipe.serve=String(plan.people);
   changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
-  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]),'Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
+  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes('18–24 medium or large shrimp')),'Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
  }
