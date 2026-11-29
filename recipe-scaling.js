@@ -80,15 +80,17 @@ function scale(recipe,ref,actual){
   const edits=[];
   if(!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)){
    for(const m of measures){
-    const isMeat=meatRx.test(text)&&m.unit==='lb'&&/^\s*(?:about|approximately)?\s*\d/.test(text);
+    const isMeat=meatRx.test(text)&&m.unit==='lb'&&Math.abs(m.low-ref.min)<.001&&Math.abs(m.high-ref.max)<.001;
     const isSalt=saltRx.test(text);
-    if(isMeat&&measures.length===1&&ref.min===ref.max){
+    if(isMeat&&ref.min===ref.max){
       edits.push({start:m.start,end:m.end,value:fmt(actual)+' lb'});
       measureMappings.push({...m,scaled:fmt(actual)+' lb',source:text});
       continue;
     }
     if(isMeat&&m.unit==='lb'&&ref.min!==ref.max){
-      result.scaleWarnings.push('Meat quantity range requires review: '+text);continue;
+      if(/\beach\b/i.test(text)){result.scaleWarnings.push('Meat portions are specified per bird or piece. Review the number of pieces for your new total weight.');continue}
+      edits.push({start:m.start,end:m.end,value:fmt(actual)+' lb'});
+      measureMappings.push({...m,scaled:fmt(actual)+' lb',source:text});continue;
     }
     const lower=m.low*Number(actual)/ref.max,upper=m.high*Number(actual)/ref.min;
     const out=range(lower,upper)+' '+(m.unit==='cup'?'cup'+(upper>1.005?'s':''):m.unit);
