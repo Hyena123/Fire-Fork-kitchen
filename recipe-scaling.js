@@ -100,6 +100,7 @@ function scale(recipe,ref,actual){
   }else if(isWet)result.scaleWarnings.push('Wet-brine quantities kept at the original recipe amounts.');
   else if(unsafeRx.test(text))result.scaleWarnings.push('Curing quantities were not automatically adjusted.');
   else result.scaleWarnings.push('Per-pound ingredient instructions remain rates; calculate from your actual meat weight.');
+  if(!edits.length&&!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)&&/^\s*(?:about\s+|approximately\s+)?\d/.test(text))result.scaleWarnings.push('Ingredient quantity needs manual review: '+text);
   const view=richReplace(entry,edits);result.ingredientBlocks.push({...entry,...view});result.ingredients.push(view.text);
  }
  if(!result.ingredientBlocks.length)result.ingredients=[...(recipe.ingredients||[])];
