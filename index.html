@@ -445,7 +445,7 @@ function meatCalcAmount(value){
  if(slash&&+slash[3]>0)return Number(slash[1]||0)+Number(slash[2])/Number(slash[3]);
  return null;
 }
-const meatCalcQuantity=String.raw`(?:\d+(?:\s+)?\d+\/\d+|\d+(?:\.\d+)?(?:\s*[¼½¾⅛⅜⅝⅞⅓⅔])?|[¼½¾⅛⅜⅝⅞⅓⅔])`;
+const meatCalcQuantity=String.raw`(?:\d+(?:\s+\d+)?\/\d+|\d+(?:\.\d+)?(?:\s*[¼½¾⅛⅜⅝⅞⅓⅔])?|[¼½¾⅛⅜⅝⅞⅓⅔])`;
 function meatCalcRange(text){
  const re=new RegExp('^('+meatCalcQuantity+')(?:\\s*[-–—]\\s*('+meatCalcQuantity+'))?$');
  const m=re.exec(String(text).trim());if(!m)return null;
@@ -489,7 +489,7 @@ function meatCalcSeasonings(r){
     const rate=meatCalcRange(match[1]);if(!rate||rate[0]!==rate[1])continue;
     const unit=/^(Tbls|tbsp|tablespoons?)$/i.test(match[2])?'Tbls':'tsp';
     if(/\bsalt\b/i.test(match[3])||/\b(?:Morton|Diamond Crystal)\b/i.test(match[3]))
-      results.push({name:match[3].trim().replace(/\.$/,'')+' kosher salt (per lb; choose one)',amount:rate[0],maxAmount:rate[1],unit,isSalt:true,perPound:true});
+      results.push({name:match[3].trim().replace(/\.$/,'').replace(/\s*kosher salt$/i,'')+' kosher salt (per lb; choose one)',amount:rate[0],maxAmount:rate[1],unit,isSalt:true,perPound:true});
    }
    continue;
   }
