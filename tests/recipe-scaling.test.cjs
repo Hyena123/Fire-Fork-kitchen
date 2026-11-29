@@ -78,3 +78,11 @@ test('per-pound dry-brine salt is fully calculated in ingredients and cooking st
  assert.doesNotMatch(out.steps[0].text,/Per pound/);
  assert.match(out.steps[0].text,/Reduce for pre-salted pork/);
 });
+
+test('multi-bird weights are not distorted by total-weight scaling',()=>{
+ const r={name:'Spatchcock Chicken',ingredients:['2 spatchcock chickens, 4–5 lb each','2 tsp paprika'],steps:[{text:'Season the two birds before roasting at 375°F.'}]};
+ const out=scale(r,{min:8,max:10},15);
+ assert.equal(out.recipe.ingredients[0],'2 spatchcock chickens, 4–5 lb each');
+ assert.ok(out.warnings.some(w=>/Individual meat weights/.test(w)));
+ assert.equal(out.recipe.steps[0].text,'Season the two birds before roasting at 375°F.');
+});
