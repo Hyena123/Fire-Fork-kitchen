@@ -136,8 +136,10 @@ function scale(recipe,ref,actual){
    const nearby=text.slice(m.end,next?next.start:Math.min(text.length,m.end+80)).toLowerCase();
    const options=measureMappings.filter(x=>x.unit===m.unit&&Math.abs(x.low-m.low)<.001&&Math.abs(x.high-m.high)<.001);
    const scored=options.map(x=>{
-    const words=x.source.slice(x.end).toLowerCase().match(/[a-z]{4,}/g)||[];
-    const informative=words.filter(w=>!['about','approximately','optional','ground','fresh','dried','whole','large','small','medium','with','from','into'].includes(w));
+    const nextInIngredient=parseMeasurements(x.source).find(y=>y.start>=x.end);
+    const phrase=x.source.slice(x.end,nextInIngredient?nextInIngredient.start:Math.min(x.source.length,x.end+70)).toLowerCase();
+    const words=phrase.match(/[a-z]{4,}/g)||[];
+    const informative=words.filter(w=>!['about','approximately','optional','ground','fresh','dried','whole','large','small','medium','with','from','into','start','remaining','needed','divided','plain','homemade','until','cups','tablespoons'].includes(w));
     return {x,score:informative.filter(w=>nearby.includes(w)).length};
    }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
    if(scored.length&&(!scored[1]||scored[0].score>scored[1].score))edits.push({start:m.start,end:m.end,value:scored[0].x.scaled});
