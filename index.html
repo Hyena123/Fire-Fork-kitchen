@@ -329,7 +329,7 @@ function recipeScalingPlan(c){
  if(!raw||!window.FireForkRecipeScaling)return null;
  if(raw.mode&&FireForkRecipeScaling.validPlan(raw))return raw;
  // Restore older saved single-weight sessions without rewriting their storage.
- if(!raw.mode&&Number(raw.weight)>=.1&&Number(raw.weight)<=200)return {mode:'weight',weight:Number(raw.weight)};
+ if(!raw.mode&&FireForkRecipeScaling.modeFor(recipe(c))==='weight'&&Number(raw.weight)>=.1&&Number(raw.weight)<=200)return {mode:'weight',weight:Number(raw.weight)};
  return null;
 }
 function effectiveRecipe(c){
@@ -342,6 +342,7 @@ function effectiveRecipe(c){
 function renderScalingControl(c){
  const source=recipe(c),defaults=FireForkRecipeScaling.planningDefaults(source),mode=defaults.mode,plan=recipeScalingPlan(c);
  const reference=meatCalcReference(source),applied=!!plan,activePlan=applied?plan:defaults;
+ if(mode==='weight'&&!reference&&!FireForkRecipeScaling.isMeatRecipe(source))return '';
  if(mode==='weight'&&!reference)return '<div class="recipe-scale"><strong>Scale recipe</strong><p class="notice">No reliable starting meat weight is recorded, so automatic scaling is unavailable. The original recipe remains unchanged.</p></div>';
  const original=reference?meatCalcFormat(reference.min)+(reference.max!==reference.min?'–'+meatCalcFormat(reference.max):'')+' lb':'Not a weight-based recipe';
  let fields='';
