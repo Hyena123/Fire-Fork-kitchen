@@ -216,7 +216,7 @@ function scalePlan(recipe,plan,reference){
   const plural=plan.birds===1?meatName:meatName+'s';
   const birdPhrase=(s)=>{
    let out=s;
-   if(s===oldFirst){
+   if(s===oldFirst||(meatRx.test(s)&&/\blb\b/i.test(s)&&/^\s*\d+/.test(s))){
     out=out.replace(/^\s*\d+/,String(plan.birds)).replace(/\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*lb(?:\s*each)?/i,fmt(plan.sizeLb)+' lb each');
     if(plan.birds>1)out=out.replace(/\bwhole turkey\b/i,'whole turkeys').replace(/\bspatchcock chicken\b(?!s)/i,'spatchcock chickens');
    }
@@ -227,7 +227,8 @@ function scalePlan(recipe,plan,reference){
    }
    return out;
   };
-  const changed=reviseDerived(scaled,birdPhrase,birdPhrase);
+  const stepBirdPhrase=x=>{const p=birdPhrase(x);return meatName==='turkey'&&plan.birds>1?p.replace(/\bthe turkey\b/gi,'each turkey').replace(/\bthe bird\b/gi,'each bird'):p};
+  const changed=reviseDerived(scaled,birdPhrase,stepBirdPhrase);
   changed.recipe.serve=plan.birds+' '+plural;
   changed.recipe.name=String(recipe.name||'').replace(/—\s*Two Birds$/i,'— '+plan.birds+' Birds');
   changed.recipe.scaleInfo={kind:'batch',message:'Cook each bird to its verified internal-temperature targets. More birds may require separate batches or a larger cooker; do not multiply per-bird cooking time by the bird count. Size affects cooking time, so begin temperature checks early.',originalTime:true};
@@ -266,7 +267,7 @@ function scalePlan(recipe,plan,reference){
    return 'about '+qty+' '+(quarters>4?'limes':'lime');
   };
   const shrimpRewrite=s=>s.replace(shrimpRx,count+' '+plan.size+' shrimp')
-   .replace(/\b½\s+lime\b/gi,approxLime());
+   .replace(/½\s+lime\b/gi,approxLime());
   const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
   changed.recipe.serve=String(plan.people);
   changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
