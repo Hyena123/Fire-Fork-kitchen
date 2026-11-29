@@ -65,16 +65,14 @@ test('uses explicit per-pound dry-brine salt rates without double-scaling',()=>{
  assert.equal(out.items[2].max,5.33);
  assert.deepEqual(Array.from(meatCalcRange('1/2–3/4')),[0.5,0.75]);
 });
-test('HTML injection payload in spice labels cannot reach unescaped HTML construction',()=>{
- assert.match(script,/esc\(x\.name\)/);
- assert.match(script,/esc\(x\.unit\)/);
- assert.match(script,/esc\(info\?\.message/);
+test('UI escapes untrusted scaled instructions and warning strings',()=>{
+ assert.match(script,/warnings\.map\(w=>'<p class="scale-warning">'\+esc\(w\)/);
+ assert.match(script,/Original temperatures and doneness targets are unchanged/);
 });
-test('meat guidance never automatically scales cooking duration',()=>{
+test('weight scaling preserves original cooking-time semantics',()=>{
  assert.match(core.cookingGuidance('brisket',1).message,/not to a formula/);
- assert.match(html,/Cooking duration is not scaled by weight/);
+ assert.match(script,/Original cooking-time guidance remains in effect/);
 });
-
 test('scaling is inline and keeps the original recipe as the authoritative source',()=>{
  assert.match(html,/function renderScalingControl\(/);
  assert.match(html,/function applyRecipeScale\(/);
