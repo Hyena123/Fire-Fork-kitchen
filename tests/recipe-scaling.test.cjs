@@ -62,3 +62,10 @@ test('range scaling displays honest ranges rather than an arbitrary baseline',()
  assert.equal(out.ingredients[1],'4–5.33 Tbls paprika');
  assert.match(out.steps[0].text,/4–5.33 Tbls paprika/);
 });
+
+test('unsupported ingredient counts are flagged rather than silently misrepresented',()=>{
+ const r={name:'Burger patties',ingredients:['2 lb ground beef','3 large eggs'],steps:[{text:'Shape patties and cook to the recommended temperature.'}]};
+ const out=scale(r,{min:2,max:2},4);
+ assert.equal(out.recipe.ingredients[1],'3 large eggs');
+ assert.ok(out.warnings.some(w=>w.includes('3 large eggs')));
+});
