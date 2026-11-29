@@ -96,3 +96,41 @@ test('retail package size remains 15 oz instead of becoming a fictitious can siz
  assert.match(out.recipe.steps[0].text,/15 oz cans/);
  assert.match(out.recipe.steps[1].text,/165°F/);
 });
+
+
+test('chili stock, tomatoes and standard can count stay consistent with steps',()=>{
+ const source={name:'Oven-Braised Brisket Chili',serve:'7 bowls',
+ ingredients:['2–2½ lb cooked smoked brisket','2½ cups homemade beef stock, divided (start with 2 cups; add remaining ½ cup as needed)','1½ cups crushed tomatoes (about 360 g)','2 standard 15 oz cans plain black beans','2 Tbls tomato paste'],
+ steps:[{text:'Set out 2 Tbls tomato paste, 2 cups stock and 1½ cups crushed tomatoes (about 360 g).'},
+ {text:'Drain and rinse 2 cans black beans (15 oz each).'},
+ {text:'Add 2 cups stock and 1½ cups crushed tomatoes (about 360 g).'},
+ {text:'Add up to ½ cup reserved stock as needed.'},
+ {text:'Divide among 7 bowls. Check 165°F.'}]};
+ const original=JSON.stringify(source);
+ const out=scaling.scalePlan(source,{mode:'weight',weight:3.75},{min:2,max:2.5});
+ assert.equal(out.error,undefined);
+ assert.match(out.recipe.ingredients.join(' '),/3–4 standard 15 oz cans/);
+ assert.match(out.recipe.steps[0].text,/3–3.75 cups stock/);
+ assert.match(out.recipe.steps[0].text,/540–675 g/);
+ assert.match(out.recipe.steps[1].text,/3–4 cans black beans \(15 oz each\)/);
+ assert.match(out.recipe.steps[3].text,/0.75–0.94 cup reserved stock/);
+ assert.doesNotMatch(out.recipe.steps[4].text,/divide among 7 bowls/i);
+ assert.match(out.recipe.steps[4].text,/165°F/);
+ assert.deepEqual(source,JSON.parse(original));
+});
+
+test('tilapia fillet count and size adjust coating without changing doneness',()=>{
+ const source={name:'Lime & Ember Tilapia — Approved',serve:'3 servings',
+ ingredients:['3 tilapia fillets (5–7 oz each)','3 Tbls mayonnaise','1½ tsp yellow mustard','1 lime, for finishing'],
+ steps:[{text:'Pat tilapia fillets dry.'},{text:'Bake at 425°F for 10–12 minutes, until 145°F.'}]};
+ assert.equal(scaling.modeFor(source),'tilapia');
+ assert.deepEqual(scaling.planningDefaults(source).fillets,3);
+ const out=scaling.scalePlan(source,{mode:'tilapia',fillets:5,sizeOz:7},{min:.938,max:1.313});
+ assert.equal(out.error,undefined);
+ assert.equal(out.recipe.ingredients[0],'5 tilapia fillets (7 oz each)');
+ assert.match(out.recipe.ingredients[1],/5.83 Tbls mayonnaise/);
+ assert.equal(out.recipe.ingredients[3],'1 lime, for finishing');
+ assert.match(out.recipe.steps[1].text,/425°F for 10–12 minutes, until 145°F/);
+ assert.equal(out.recipe.serve,'5');
+ assert.equal(scaling.validPlan({mode:'tilapia',fillets:0,sizeOz:7}),false);
+});
