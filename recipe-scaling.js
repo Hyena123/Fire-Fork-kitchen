@@ -248,8 +248,9 @@ function scalePlan(recipe,plan,reference){
     .replace(/\b2\s+cans\s+black beans\s*\(15\s+oz\s+each\)/gi,cans+' cans black beans (15 oz each)')
     .replace(/\bboth drained and rinsed 15 oz cans\b/gi,'the drained and rinsed 15 oz cans')
     .replace(/\b2\s+cups\s+stock\b/gi,amount(2,'cups')+' stock')
-    .replace(/\b½\s+cup\s+reserved stock\b/gi,amount(.5,'cup')+' reserved stock')
-    .replace(/\b360\s+g\b/gi,amount(360,'g'));
+    .replace(/½\s+cup\s+reserved stock\b/gi,amount(.5,'cup')+' reserved stock')
+    .replace(/\b360\s+g\b/gi,amount(360,'g'))
+    .replace(/\bdivide among 7 bowls\b/gi,'divide among serving bowls; the larger batch yields more portions');
   const changed=reviseDerived(scaled,fix,fix);
   changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Package count must be checked separately|Ingredient quantity needs manual review: 2 standard 15 oz cans|Cooking step quantity could not be matched confidently:/.test(w)))];
   changed.recipe.scaleWarnings.push('Bean quantities are rounded up to whole standard 15 oz cans ('+cans+'); adjust thickness and servings to taste. Original cooking times remain guidance, not multiplied.');
@@ -319,7 +320,7 @@ function scalePlan(recipe,plan,reference){
   const changed=reviseDerived(scaled,rewrite,rewrite);
   changed.recipe.serve=String(plan.fillets);
   changed.recipe.scaleInfo={kind:'batch',message:'Prepare coating for '+plan.fillets+' fillets, each '+fmt(plan.sizeOz)+' oz. Size/thickness can affect cooking time: keep the original 425°F conventional / 415°F convection setting, check early, and verify 145°F. Additional trays may require batches.',originalTime:true};
-  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(originalLine)),
+  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(originalLine)&&!/^Ingredient quantity needs manual review: 1 lime/.test(w)),
     'Seasoning and topping quantities scale with fillet count and average size; adjust coating coverage for unusually thick fillets.',
     'Original recipe uses 1 whole lime; leave it unchanged and adjust juice to taste.'])];
   changed.warnings=changed.recipe.scaleWarnings;
