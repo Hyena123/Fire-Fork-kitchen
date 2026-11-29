@@ -361,7 +361,7 @@ function renderScalingControl(c){
  else if(mode==='potatoes'&&applied)view=plan.potatoes+' loaded potatoes / people';
  else if(mode==='shrimp'&&applied)view=(plan.people*plan.shrimpEach)+' '+plan.size+' shrimp for '+plan.people+' people';
  else if(applied)view=meatCalcFormat(plan.weight)+' lb meat';
- const basis=mode==='weight'?'Original meat: '+original+'.':mode==='birds'?'Original: '+esc(defaults.source||'whole birds')+'.':mode==='potatoes'?'Original: '+defaults.potatoes+' potatoes for '+defaults.potatoes+' people.':'Original: 18–24 medium or large shrimp for 3 servings.';
+ const basis=mode==='weight'?'Original meat: '+original+'.':mode==='birds'?'Original: '+esc(defaults.source||'whole birds')+'.':mode==='potatoes'?'Original: '+defaults.potatoes+' potatoes for '+defaults.potatoes+' people.':'Original: '+esc(defaults.source||'Shrimp quantity not recorded')+(defaults.people?' for '+esc(defaults.people)+' servings.':'.');
  return '<div class="recipe-scale"><strong>Scale this recipe</strong><p class="muted">'+basis+' Changes affect only this cooking session, not the Google Doc.</p><div class="recipe-scale-fields">'+fields+
  '<button type="button" onclick="applyRecipeScale()">Apply to recipe</button>'+(applied?'<button type="button" class="secondary" onclick="clearRecipeScale()">Original amounts</button>':'')+'</div>'+
  (applied?'<p class="scaled-banner">✓ '+esc(view)+' — ingredients and matching cooking steps are adjusted below.</p><p class="notice"><strong>Cooking time:</strong> '+esc(info?.message||'Original cooking-time guidance remains in effect.')+' Original temperatures and doneness targets are unchanged.</p>':
