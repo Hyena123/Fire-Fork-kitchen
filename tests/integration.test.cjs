@@ -36,7 +36,7 @@ test('scales only explicit spice measures, never salt or oil',()=>{
  const ingredients=['½ tsp Hungarian sweet paprika','1 tsp cumin','4 Tbls Diamond Crystal kosher salt','2 Tbls garlic-infused olive oil','⅛ tsp pepper'];
  const items=meatCalcSeasonings({ingredients});
  assert.equal(items.length,3);
- assert.deepEqual(items.map(x=>x.name),['Hungarian sweet paprika','cumin','pepper']);
+ assert.deepEqual(Array.from(items,x=>x.name),['Hungarian sweet paprika','cumin','pepper']);
  const r=core.scaleSeasonings(items,2,4);
  assert.equal(r.error,null);
  assert.deepEqual(r.items.map(x=>x.amount),[1,2,0.25]);
