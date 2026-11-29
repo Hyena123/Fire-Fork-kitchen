@@ -9,18 +9,23 @@ const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].m
 test('inline dashboard scripts remain valid JavaScript',()=>scripts.forEach(s=>assert.doesNotThrow(()=>new vm.Script(s))));
 test('calculator is wired into cook dashboard without changing saved data schema',()=>{
  assert.match(html,/meat-calculator-core\.js/);
- assert.match(html,/onclick="openMeatCalculator\(\)"/);
- assert.match(html,/id="meatCalc"/);
- assert.match(html,/function updateMeatCalculator\(/);
+ assert.match(html,/onclick="applyRecipeScale\(\)"/);
+ assert.match(html,/scaleBirds/);
+ assert.match(html,/scaleBirdSize/);
+ assert.match(html,/scalePotatoes/);
+ assert.match(html,/scaleShrimpEach/);
+ assert.match(html,/scaleShrimpSize/);
+ assert.match(html,/function effectiveRecipe\(/);
  assert.match(html,/function repairCookSnapshot\(/);
  assert.match(html,/function recoverCooks\(/);
  assert.match(html,/function renderCookingSteps\(/);
  assert.match(html,/function renderRecipeTiming\(/);
+ assert.match(html,/recipe-scaling\.js/);
  assert.match(html,/spreadsheets\.readonly/);
  assert.match(html,/documents\.readonly/);
 });
 const script=scripts[scripts.length-1];
-const start=script.indexOf('const meatCalcFractions='),end=script.indexOf('function openMeatCalculator(',start);
+const start=script.indexOf('const meatCalcFractions='),end=script.indexOf("document.addEventListener('visibilitychange'",start);
 assert.ok(start>=0 && end>start,'Calculator helpers must exist');
 const sandbox={};
 sandbox.FireForkMeatCalculator=core;
@@ -64,24 +69,25 @@ test('uses explicit per-pound dry-brine salt rates without double-scaling',()=>{
  assert.equal(out.items[2].max,5.33);
  assert.deepEqual(Array.from(meatCalcRange('1/2–3/4')),[0.5,0.75]);
 });
-test('HTML injection payload in spice labels cannot reach unescaped HTML construction',()=>{
- assert.match(script,/esc\(x\.name\)/);
- assert.match(script,/esc\(x\.unit\)/);
- assert.match(script,/esc\(guide\.error\|\|guide\.message\)/);
+test('UI escapes untrusted scaled instructions and warning strings',()=>{
+ assert.match(script,/warnings\.map\(w=>'<p class="scale-warning">'\+esc\(w\)/);
+ assert.match(script,/Original temperatures and doneness targets are unchanged/);
 });
-test('meat guidance never automatically scales cooking duration',()=>{
+test('weight scaling preserves original cooking-time semantics',()=>{
  assert.match(core.cookingGuidance('brisket',1).message,/not to a formula/);
- assert.match(html,/Cooking duration is not scaled by weight/);
+ assert.match(script,/Original cooking-time guidance remains in effect/);
 });
-
-test('customer form has only one primary weight input; recipe weight is display-only',()=>{
- const dialog=html.match(/<dialog id="meatCalc"[\s\S]*?<\/dialog>/)?.[0];
- assert.ok(dialog,'Calculator dialog missing');
- const main=dialog.match(/<div class="meat-calc-main">[\s\S]*?<\/div>/)?.[0];
- assert.ok(main,'Main input region missing');
- assert.deepEqual([...main.matchAll(/<input[^>]+id="([^"]+)"/g)].map(x=>x[1]),['meatCalcActual']);
- assert.match(main,/Recipe starting weight is read automatically|starting recipe weight is read automatically/i);
- assert.doesNotMatch(main,/id="meatCalcReference" type="number"/);
- assert.match(dialog,/<details class="meat-calc-advanced">/);
- assert.match(dialog,/v2/);
+test('scaling is inline and keeps the original recipe as the authoritative source',()=>{
+ assert.match(html,/function renderScalingControl\(/);
+ assert.match(html,/function applyRecipeScale\(/);
+ assert.match(html,/function clearRecipeScale\(/);
+ assert.match(html,/How many birds\?/);
+ assert.match(html,/Potatoes \/ people/);
+ assert.match(html,/Shrimp per person/);
+ assert.match(html,/Original meat:/);
+ assert.doesNotMatch(html,/<dialog id="meatCalc"/);
+ assert.doesNotMatch(html,/onclick="openMeatCalculator/);
+ assert.match(html,/const c=active\(\),r=effectiveRecipe\(c\)/);
+ assert.match(html,/const c=active\(\),r=effectiveRecipe\(c\),q=/);
+ assert.match(html,/const r=effectiveRecipe\(c\), report=/);
 });
