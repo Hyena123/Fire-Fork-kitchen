@@ -250,7 +250,7 @@ function scalePlan(recipe,plan,reference){
     .replace(/\b2\s+cups\s+stock\b/gi,amount(2,'cups')+' stock')
     .replace(/½\s+cup\s+reserved stock\b/gi,amount(.5,'cup')+' reserved stock')
     .replace(/\b360\s+g\b/gi,amount(360,'g'))
-    .replace(/\bdivide among 7 bowls\b/gi,'divide among serving bowls; the larger batch yields more portions');
+    .replace(/\bdivide among 7 bowls\b/gi,'Divide among serving bowls; the larger batch yields more portions');
   const changed=reviseDerived(scaled,fix,fix);
   changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Package count must be checked separately|Ingredient quantity needs manual review: 2 standard 15 oz cans|Cooking step quantity could not be matched confidently:/.test(w)))];
   changed.recipe.scaleWarnings.push('Bean quantities are rounded up to whole standard 15 oz cans ('+cans+'); adjust thickness and servings to taste. Original cooking times remain guidance, not multiplied.');
