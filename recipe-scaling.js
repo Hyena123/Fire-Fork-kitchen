@@ -163,7 +163,7 @@ function planningDefaults(recipe){
  const mode=modeFor(recipe),ingredients=recipe?.ingredients||[];
  if(mode==='birds'){
   const first=ingredients.find(x=>/\b(?:turkeys?|chickens?|birds?)\b/i.test(x)&&/\blb\b/i.test(x))||'';
-  const count=Number(/^\s*(\d+)\b/.exec(first)?.[1]||1);
+  const count=Number(/^\s*(\d+)\b/.exec(first)?.[1]||0);
   const r=first.match(/(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*lb\s*each/i);
   const single=/(\d+(?:\.\d+)?)\s*lb\b/i.exec(first);
   const each=r?(Number(r[1])+Number(r[2]))/2:single?Number(single[1]):null;
@@ -171,12 +171,13 @@ function planningDefaults(recipe){
  }
  if(mode==='potatoes'){
   const first=ingredients.find(x=>/\b(?:russet potatoes|baking potatoes)\b/i.test(x))||'';
-  return {mode,potatoes:Number(/^\s*(\d+)/.exec(first)?.[1]||3),source:first};
+  return {mode,potatoes:Number(/^\s*(\d+)/.exec(first)?.[1]||0),source:first};
  }
  if(mode==='shrimp'){
   const first=ingredients.find(x=>/\bshrimp\b/i.test(x)&&/\d/.test(x))||'';
   const m=/(\d+)\s*[-–—]\s*(\d+)\s*(?:medium\s+or\s+large\s+)?shrimp/i.exec(first);
-  return {mode,people:3,shrimpEach:m?Math.round((Number(m[1])+Number(m[2]))/6):7,size:'medium',referenceCount:m?(Number(m[1])+Number(m[2]))/2:21,source:first};
+  const people=Number(/\bserves?\s*(\d+)\b/i.exec((recipe?.fullLines||[]).map(x=>x.text).join(' '))?.[1]||/\d+/.exec(String(recipe?.serve||''))?.[0]||0);
+  return {mode,people:people||null,shrimpEach:m&&people?Math.round(((Number(m[1])+Number(m[2]))/2)/people):null,size:'medium',referenceCount:m?(Number(m[1])+Number(m[2]))/2:null,source:first};
  }
  return {mode};
 }
@@ -221,6 +222,7 @@ function scalePlan(recipe,plan,reference){
   const scaled=scale(recipe,reference,total);
   if(scaled.error)return scaled;
   const oldCount=defaults.birds;
+  if(!oldCount||!defaults.sizeLb)return {error:'This recipe does not clearly state the original bird count and size.'};
   const oldFirst=defaults.source;
   const meatName=/turkey/i.test(recipe.name)?'turkey':'chicken';
   const plural=plan.birds===1?meatName:meatName+'s';
@@ -266,9 +268,10 @@ function scalePlan(recipe,plan,reference){
  if(mode==='shrimp'){
   const defaults=planningDefaults(recipe),count=plan.people*plan.shrimpEach;
   const baseline=defaults.referenceCount;
+  if(!Number.isFinite(baseline)||baseline<=0)return {error:'The recipe must state its original shrimp count to scale reliably.'};
   const scaled=scale(recipe,{min:baseline,max:baseline},count);
   if(scaled.error)return scaled;
-  const shrimpRx=/\b18\s*[-–—]\s*24\s*(?:medium\s+or\s+large\s*)?shrimp\b/gi;
+  const shrimpRx=/\b\d+\s*[-–—]\s*\d+\s*(?:medium\s+or\s+large\s*)?shrimp\b/gi;
   const approxLime=()=>{
    const quarters=Math.max(1,Math.round((.5*count/baseline)*4));
    const whole=Math.floor(quarters/4),rem=quarters%4;
@@ -281,7 +284,7 @@ function scalePlan(recipe,plan,reference){
   const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
   changed.recipe.serve=String(plan.people);
   changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
-  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes('18–24 medium or large shrimp')),'The lime amount is rounded to a practical quarter-lime measure.','Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
+  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(defaults.source)),'The lime amount is rounded to a practical quarter-lime measure.','Seasonings use the midpoint ('+fmt(baseline)+' shrimp) of the original '+defaults.source+' range; adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
  }
