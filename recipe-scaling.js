@@ -229,7 +229,33 @@ function scalePlan(recipe,plan,reference){
  if(!validPlan(plan))return {error:'Enter valid counts and sizes for this recipe.'};
  const mode=modeFor(recipe);
  if(plan.mode!==mode)return {error:'This recipe requires a different scaling input.'};
- if(mode==='weight')return scale(recipe,reference,plan.weight);
+ if(mode==='weight'){
+  const scaled=scale(recipe,reference,plan.weight);
+  if(scaled.error||!/\boven-braised brisket chili\b/i.test(recipe.name||''))return scaled;
+  // Chili has nested stock measures and retail bean cans. Match the exact
+  // authoritative source phrases rather than guessing from nearby keywords.
+  const ratioMin=plan.weight/reference.max,ratioMax=plan.weight/reference.min;
+  const amount=(n,unit)=>range(n*ratioMin,n*ratioMax)+' '+unit;
+  const sourceStock=(recipe.ingredients||[]).find(x=>/\bbeef stock\b/i.test(x)&&/\bstart with 2 cups\b/i.test(x));
+  const sourceBeans=(recipe.ingredients||[]).find(x=>/\b15 oz cans\b/i.test(x)&&/\bblack beans\b/i.test(x));
+  if(!sourceStock||!sourceBeans){
+   scaled.recipe.scaleWarnings.push('Chili stock or bean baseline differs from the verified recipe; review all quantities manually.');
+   scaled.warnings=scaled.recipe.scaleWarnings;return scaled;
+  }
+  const canMin=Math.max(1,Math.ceil(2*ratioMin)),canMax=Math.max(canMin,Math.ceil(2*ratioMax));
+  const cans=range(canMin,canMax);
+  const fix=s=>s.replace(/\b2\s+(?:standard\s+)?15\s+oz\s+cans\b/gi,cans+' standard 15 oz cans')
+    .replace(/\b2\s+cans\s+black beans\s*\(15\s+oz\s+each\)/gi,cans+' cans black beans (15 oz each)')
+    .replace(/\bboth drained and rinsed 15 oz cans\b/gi,'the drained and rinsed 15 oz cans')
+    .replace(/\b2\s+cups\s+stock\b/gi,amount(2,'cups')+' stock')
+    .replace(/\b½\s+cup\s+reserved stock\b/gi,amount(.5,'cup')+' reserved stock')
+    .replace(/\b360\s+g\b/gi,amount(360,'g'));
+  const changed=reviseDerived(scaled,fix,fix);
+  changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Package count must be checked separately|Ingredient quantity needs manual review: 2 standard 15 oz cans|Cooking step quantity could not be matched confidently:/.test(w)))];
+  changed.recipe.scaleWarnings.push('Bean quantities are rounded up to whole standard 15 oz cans ('+cans+'); adjust thickness and servings to taste. Original cooking times remain guidance, not multiplied.');
+  changed.warnings=changed.recipe.scaleWarnings;
+  return changed;
+ }
  if(mode==='birds'){
   if(!reference)return {error:'No reliable original bird weight was found in the recipe.'};
   const defaults=planningDefaults(recipe);
@@ -289,7 +315,7 @@ function scalePlan(recipe,plan,reference){
   if(scaled.error)return scaled;
   const originalLine=defaults.source;
   const fishLine=plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets')+' ('+fmt(plan.sizeOz)+' oz each)';
-  const rewrite=s=>s===originalLine?fishLine:s.replace(/\b3\s+tilapia fillets\b/gi,plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets'));
+  const rewrite=s=>/\btilapia fillets?\s*\([^)]*\boz\s+each\)/i.test(s)?s.replace(/\b\d+\s+tilapia fillets?\s*\([^)]*\boz\s+each\)/i,fishLine):s.replace(/\b3\s+tilapia fillets\b/gi,plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets'));
   const changed=reviseDerived(scaled,rewrite,rewrite);
   changed.recipe.serve=String(plan.fillets);
   changed.recipe.scaleInfo={kind:'batch',message:'Prepare coating for '+plan.fillets+' fillets, each '+fmt(plan.sizeOz)+' oz. Size/thickness can affect cooking time: keep the original 425°F conventional / 415°F convection setting, check early, and verify 145°F. Additional trays may require batches.',originalTime:true};
