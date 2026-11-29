@@ -281,7 +281,7 @@ function scalePlan(recipe,plan,reference){
  if(mode==='tilapia'){
   const defaults=planningDefaults(recipe);
   if(!defaults.fillets||!defaults.sizeOz)return {error:'Original fillet count and 5–7 oz size must be recorded.'};
-  const ratio=plan.fillets/defaults.fillets;
+  const ratio=plan.fillets*plan.sizeOz/(defaults.fillets*defaults.sizeOz);
   const baseline=defaults.fillets*defaults.sizeOz/16;
   const scaled=scale(recipe,{min:baseline,max:baseline},baseline*ratio);
   if(scaled.error)return scaled;
@@ -292,7 +292,7 @@ function scalePlan(recipe,plan,reference){
   changed.recipe.serve=String(plan.fillets);
   changed.recipe.scaleInfo={kind:'batch',message:'Prepare coating for '+plan.fillets+' fillets, each '+fmt(plan.sizeOz)+' oz. Size/thickness can affect cooking time: keep the original 425°F conventional / 415°F convection setting, check early, and verify 145°F. Additional trays may require batches.',originalTime:true};
   changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(originalLine)),
-    'Seasoning and topping quantities scale by fillet count, assuming similarly sized fillets. Adjust coating coverage for unusually large or thick fillets.',
+    'Seasoning and topping quantities scale with fillet count and average size; adjust coating coverage for unusually thick fillets.',
     'Original recipe uses 1 whole lime; leave it unchanged and adjust juice to taste.'])];
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
