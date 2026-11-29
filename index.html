@@ -15,6 +15,8 @@
 const GOOGLE_CLIENT_ID="914415616436-81agacru42ibfa089i1f228cmupe0ei7.apps.googleusercontent.com";
 const GOOGLE_SCOPES=["openid","https://www.googleapis.com/auth/spreadsheets.readonly","https://www.googleapis.com/auth/documents.readonly"];
 const GOOGLE_SHEET_ID='1xwrIATTmDAowgIusM3t5TrQZFBoKDvk_XeHZBoQWOKs';
+// Staging uses the same Google JS origin but never the production cook-storage key.
+const IS_STAGING=/\/fire-fork-kitchen-staging(?:\/|$)/i.test(location.pathname);
 let oauthToken=null,oauthExpiresAt=0,remoteRecipes=[],googleBusy=false;
 const INDEX="";
 const RECIPE_READER_VERSION = '2026-11-23-step-fix';
@@ -80,7 +82,7 @@ function connectGoogle(){
 
    if(attempt!==authAttempt)return;
    if(!navigator.locks?.request)throw Error('This browser needs Web Locks to save cooks safely. Open in Chrome over HTTPS.');
-   const key='fireFork:v2:'+identity.sub+':'+GOOGLE_SHEET_ID;
+   const key=(IS_STAGING?'fireFork:staging-v2:':'fireFork:v2:')+identity.sub+':'+GOOGLE_SHEET_ID;
    await navigator.locks.request(key,()=>{
     if(attempt!==authAttempt)return;
     const saved=readCooks(key);
@@ -575,6 +577,7 @@ function meatCalcScale(items,reference,actual){
  return {factor:[actual/reference.max,actual/reference.min],items:items.map((x,i)=>({name:x.name,unit:x.unit,min:low.items[i].amount,max:high.items[i].amount,isSalt:x.isSalt}))};
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && oauthToken && Date.now()>=oauthExpiresAt)expireAccess()});
+if(IS_STAGING){document.querySelector('.eyebrow').textContent='FIRE-FORK KITCHEN — STAGING';document.title='STAGING — Fire-Fork Kitchen';document.getElementById('googleStatus').textContent='STAGING TEST SITE · Private cookbook still requires Google sign-in. No live cook storage is shared by key.';}
 render();
 </script></body></html>
 
