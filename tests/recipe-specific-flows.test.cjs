@@ -58,17 +58,18 @@ test('potato or person count drives all measurable brisket and topping amounts',
 
 test('medium shrimp per person adjusts whole recipe and per-batch cooking instructions',()=>{
  const source={name:'Lime & Ember Shrimp',serve:'3',timing:{cook:4},
-  ingredients:['18–24 medium or large shrimp, peeled and deveined','1 Tbls garlic-infused olive oil','½ lime, for juice','½ tsp Hungarian sweet paprika','½ tsp Diamond Crystal kosher salt'],
-  steps:[{text:'Pat the 18–24 shrimp dry.'},{text:'Sear for 1½–2 minutes and verify 145°F.'},{text:'Add juice from ½ lime.'}]};
+  ingredients:['18–24 medium or large shrimp, peeled and deveined','1 Tbls garlic-infused olive oil','1 Tbls butter (or vegan butter)','½ lime, for juice','½ tsp Hungarian sweet paprika','½ tsp Diamond Crystal kosher salt'],
+  steps:[{text:'Pat the 18–24 shrimp dry.'},{text:'Add 1 Tbls garlic-infused olive oil and 1 Tbls butter (or vegan butter).'},{text:'Sear for 1½–2 minutes and verify 145°F.'},{text:'Add juice from ½ lime.'}]};
  const defaults=scaling.planningDefaults(source);
  assert.deepEqual({people:defaults.people,each:defaults.shrimpEach,size:defaults.size},{people:3,each:7,size:'medium'});
  const output=scaling.scalePlan(source,{mode:'shrimp',people:4,shrimpEach:8,size:'medium'},null);
  assert.equal(output.error,undefined);
  assert.equal(output.recipe.ingredients[0],'32 medium shrimp, peeled and deveined');
- assert.match(output.recipe.ingredients[2],/about ¾ lime/);
+ assert.match(output.recipe.ingredients[3],/about ¾ lime/);
+ assert.match(output.recipe.steps[1].text,/1.52 Tbls garlic-infused olive oil and 1.52 Tbls butter/);
  assert.match(output.recipe.steps[0].text,/Pat the 32 medium shrimp dry/);
- assert.match(output.recipe.steps[1].text,/1½–2 minutes and verify 145°F/);
- assert.match(output.recipe.steps[2].text,/about ¾ lime/);
+ assert.match(output.recipe.steps[2].text,/1½–2 minutes and verify 145°F/);
+ assert.match(output.recipe.steps[3].text,/about ¾ lime/);
  assert.equal(output.recipe.timing.cook,4);
  assert.equal(output.recipe.serve,'4');
  assert.equal(output.recipe.scaleInfo.kind,'batch');
