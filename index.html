@@ -530,7 +530,7 @@ function updateMeatCalculator(){
  if(result.error){el.textContent=result.error;return}
  const numRange=(a,b)=>meatCalcFormat(a)+(Math.abs(a-b)>0.009?'–'+meatCalcFormat(b):'');
  let out='<h3>Seasoning factor: '+numRange(...result.factor)+'×</h3>';
- if(items.length)out+='<p class="muted">Dry-rub salt scales too. Wet-brine salt, curing mixtures, and unmeasured or per-pound ingredients need separate review.</p><table><thead><tr><th>Recipe seasoning</th><th>Scaled amount</th></tr></thead><tbody>'+result.items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(numRange(x.min,x.max))+' '+esc(x.unit)+'</td></tr>').join('')+'</tbody></table>';
+ if(items.length)out+='<p class="muted">Dry-rub salt scales too. Wet-brine salt, curing mixtures, and unmeasured ingredients need separate review. Per-pound dry-brine salt is calculated from your actual meat weight.</p><table><thead><tr><th>Recipe seasoning</th><th>Scaled amount</th></tr></thead><tbody>'+result.items.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(numRange(x.min,x.max))+' '+esc(x.unit)+'</td></tr>').join('')+'</tbody></table>';
  else out+='<p class="muted">No measured dry-rub seasonings were recognized. Refer to the original recipe.</p>';
  const thickness=document.getElementById('meatCalcThickness').value;
  if(thickness){const guide=FireForkMeatCalculator.cookingGuidance(document.getElementById('meatCalcCut').value,thickness);out+='<h3>Cooking guidance</h3><p class="notice">'+esc(guide.error||guide.message)+'</p>'}
