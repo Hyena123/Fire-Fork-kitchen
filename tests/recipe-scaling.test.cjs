@@ -69,3 +69,12 @@ test('unsupported ingredient counts are flagged rather than silently misrepresen
  assert.equal(out.recipe.ingredients[1],'3 large eggs');
  assert.ok(out.warnings.some(w=>w.includes('3 large eggs')));
 });
+
+test('per-pound dry-brine salt is fully calculated in ingredients and cooking steps',()=>{
+ const r={name:'Smoked pork shoulder steaks',ingredients:['3–4 lb pork shoulder steaks','Per lb: ½ tsp Morton or ¾ tsp Diamond Crystal kosher salt'],steps:[{text:'Per pound, use ½ tsp Morton or ¾ tsp Diamond Crystal kosher salt. Reduce for pre-salted pork.'}]};
+ const out=scale(r,{min:3,max:4},8).recipe;
+ assert.match(out.ingredients[1],/For 8 lb, use 4 tsp Morton or 6 tsp Diamond Crystal kosher salt/);
+ assert.match(out.steps[0].text,/For 8 lb, use 4 tsp Morton or 6 tsp Diamond Crystal kosher salt/);
+ assert.doesNotMatch(out.steps[0].text,/Per pound/);
+ assert.match(out.steps[0].text,/Reduce for pre-salted pork/);
+});
