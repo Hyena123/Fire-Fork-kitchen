@@ -68,6 +68,16 @@ function guide(recipe,actual,ref){
  }
  return {kind,message,originalTime:true,actualLb:actual,referenceLb:[ref.min,ref.max]};
 }
+
+function rateEdits(text,actual){
+ if(!/\bper\s*(?:lb|pound)\b/i.test(text)||!saltRx.test(text)||unsafeRx.test(text))return [];
+ const measurements=parseMeasurements(text).filter(x=>['tsp','Tbls'].includes(x.unit));
+ if(!measurements.length)return [];
+ const edits=measurements.map(m=>({start:m.start,end:m.end,value:range(m.low*actual,m.high*actual)+' '+m.unit}));
+ const intro=/\bper\s*(?:lb|pound)\s*[:,]?\s*(?:use\s*)?/i.exec(text);
+ if(intro)edits.push({start:intro.index,end:intro.index+intro[0].length,value:'For '+fmt(actual)+' lb, use '});
+ return edits;
+}
 function scale(recipe,ref,actual){
  if(!recipe||!ref||!Number.isFinite(Number(actual))||Number(actual)<.1||Number(actual)>200||!(ref.min>0&&ref.max>=ref.min))return {error:'Recipe meat weight or chosen weight is invalid.'};
  const result={...recipe,ingredients:[],steps:[],ingredientBlocks:[],originalRecipe:recipe,scaleWarnings:[],scaleInfo:guide(recipe,Number(actual),ref)};
@@ -78,7 +88,10 @@ function scale(recipe,ref,actual){
   if(entry.kind!=='ingredient')continue;
   const text=String(entry.text||'');const measures=parseMeasurements(text),isWet=wet||wetRx.test(text);
   const edits=[];
-  if(!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)){
+  if(!isWet&&!unsafeRx.test(text)&&/^\s*per\s*(?:lb|pound)\s*:/i.test(text)&&saltRx.test(text)){
+   edits.push(...rateEdits(text,Number(actual)));
+   if(!edits.length)result.scaleWarnings.push('Per-pound salt could not be calculated safely: '+text);
+  }else if(!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)){
    for(const m of measures){
     const isMeat=meatRx.test(text)&&m.unit==='lb'&&Math.abs(m.low-ref.min)<.001&&Math.abs(m.high-ref.max)<.001;
     const isSalt=saltRx.test(text);
@@ -106,8 +119,8 @@ function scale(recipe,ref,actual){
  if(!result.ingredientBlocks.length)result.ingredients=[...(recipe.ingredients||[])];
  for(const step of recipe.steps||[]){
   const text=String(typeof step==='string'?step:step.text||'');
-  const edits=[];
-  for(const m of parseMeasurements(text)){
+  const edits=rateEdits(text,Number(actual));
+  for(const m of edits.length?[]:parseMeasurements(text)){
    const nearby=text.slice(m.end,m.end+75).toLowerCase();
    const options=measureMappings.filter(x=>x.unit===m.unit&&Math.abs(x.low-m.low)<.001&&Math.abs(x.high-m.high)<.001);
    const scored=options.map(x=>{
