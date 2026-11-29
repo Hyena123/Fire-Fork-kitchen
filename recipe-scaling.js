@@ -93,6 +93,8 @@ function scale(recipe,ref,actual){
    if(!edits.length)result.scaleWarnings.push('Per-pound salt could not be calculated safely: '+text);
   }else if(!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)){
    for(const m of measures){
+    const individualMeatWeight=meatRx.test(text)&&m.unit==='lb'&&/\beach\b/i.test(text);
+    if(individualMeatWeight){result.scaleWarnings.push('Individual meat weights and piece counts require review for '+fmt(actual)+' lb total: '+text);continue}
     const isMeat=meatRx.test(text)&&m.unit==='lb'&&Math.abs(m.low-ref.min)<.001&&Math.abs(m.high-ref.max)<.001;
     const isSalt=saltRx.test(text);
     if(isMeat&&ref.min===ref.max){
