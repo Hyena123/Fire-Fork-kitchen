@@ -53,6 +53,9 @@ Risk tier: **normal enhancement with elevated privacy/authentication review** be
 | ChatGPT handoff | Earlier synthetic browser test included scaled ingredients and steps in copied handoff | **PASS (synthetic)** |
 | HTML injection in notes | Synthetic `<img onerror=...>` was displayed as text rather than an executable element; PDF escaped it | **PASS (targeted check, not full pentest)** |
 | Security static review | Read-only Docs/Sheets OAuth scopes; no detected persistent token storage or common hard-coded token signatures in inspected app; staging and production have distinct localStorage keys | **PASS (limited static review)** |
+| Signed-out privacy | Live staging browser: sign-in required, no private recipe links or cookbook quantities in signed-out view | **PASS (unauthenticated UI, not direct Google API permission test)** |
+| Responsive baseline | Live staging browser at 320, 375, 768 and 1280 px: no horizontal overflow; staging watermark and title visible | **PASS (browser viewport simulation)** |
+| Privacy policy | Live staging privacy.html returned HTTP 200 and describes scaling and staging storage | **PASS** |
 | Account-specific and unauthorized Google access | Google controls private Docs; second-user login/authorization and cross-account isolation not independently tested | **NOT RUN — real account needed** |
 | Real iPhone saved-cook refresh and PDF save | Browser synthetic tests pass; physical iPhone-specific confirmation not obtained | **NOT RUN — optional targeted UAT** |
 | All 34 indexed recipe edge cases | Earlier source-level audit covered 34 Docs and found unsupported scaling baselines; this run verified three representative recipe flows, not every recipe's final scaled output | **PARTIAL — release blocker for universal scaling claims** |
