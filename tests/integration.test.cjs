@@ -10,7 +10,11 @@ test('inline dashboard scripts remain valid JavaScript',()=>scripts.forEach(s=>a
 test('calculator is wired into cook dashboard without changing saved data schema',()=>{
  assert.match(html,/meat-calculator-core\.js/);
  assert.match(html,/onclick="applyRecipeScale\(\)"/);
- assert.match(html,/id="recipeScaleWeight"/);
+ assert.match(html,/scaleBirds/);
+ assert.match(html,/scaleBirdSize/);
+ assert.match(html,/scalePotatoes/);
+ assert.match(html,/scaleShrimpEach/);
+ assert.match(html,/scaleShrimpSize/);
  assert.match(html,/function effectiveRecipe\(/);
  assert.match(html,/function repairCookSnapshot\(/);
  assert.match(html,/function recoverCooks\(/);
@@ -77,7 +81,9 @@ test('scaling is inline and keeps the original recipe as the authoritative sourc
  assert.match(html,/function renderScalingControl\(/);
  assert.match(html,/function applyRecipeScale\(/);
  assert.match(html,/function clearRecipeScale\(/);
- assert.match(html,/My meat weight \(lb\)/);
+ assert.match(html,/How many birds\?/);
+ assert.match(html,/Potatoes \/ people/);
+ assert.match(html,/Shrimp per person/);
  assert.match(html,/Original meat:/);
  assert.doesNotMatch(html,/<dialog id="meatCalc"/);
  assert.doesNotMatch(html,/onclick="openMeatCalculator/);
