@@ -75,9 +75,9 @@ test('meat guidance never automatically scales cooking duration',()=>{
 });
 
 test('customer form has only one primary weight input; recipe weight is display-only',()=>{
- const dialog=html.match(/<dialog id="meatCalc"[\\s\\S]*?<\\/dialog>/)?.[0];
+ const dialog=html.match(/<dialog id="meatCalc"[\s\S]*?<\/dialog>/)?.[0];
  assert.ok(dialog,'Calculator dialog missing');
- const main=dialog.match(/<div class="meat-calc-main">[\\s\\S]*?<\\/div>/)?.[0];
+ const main=dialog.match(/<div class="meat-calc-main">[\s\S]*?<\/div>/)?.[0];
  assert.ok(main,'Main input region missing');
  assert.deepEqual([...main.matchAll(/<input[^>]+id="([^"]+)"/g)].map(x=>x[1]),['meatCalcActual']);
  assert.match(main,/Recipe starting weight is read automatically|starting recipe weight is read automatically/i);
