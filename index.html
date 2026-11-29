@@ -253,7 +253,7 @@ function formatRecipeMinutes(value){
  const hours=Math.floor(minutes/60),remaining=minutes%60;
  return hours?(remaining?hours+' hr '+remaining+' min':hours+' hr'):minutes+' min';
 }
-function renderRecipeTiming(r){const t=r&&r.timing&&typeof r.timing==='object'?r.timing:{};const parts=[['Prep',t.prep],['Cook',t.cook],['Rest / Wait',t.rest]].filter(([label,value])=>label!=='Rest / Wait'||timingMinutes(value)!==null||timingRange(value)!==null);return '<div class="metric timing-metric"><span class="muted">Total Time</span><b class="timing-total">'+esc(formatRecipeMinutes(t.total))+'</b>'+(t.basis?'<div class="muted">'+esc(t.basis)+'</div>':'')+parts.map(([label,value])=>'<div class="timing-detail"><span>'+esc(label)+'</span><span>'+esc(formatRecipeMinutes(value))+'</span></div>').join('')+'</div>';}
+function renderRecipeTiming(r){const t=r&&r.timing&&typeof r.timing==='object'?r.timing:{};const parts=[['Prep',t.prep],['Cook',t.cook],['Rest / Wait',t.rest]].filter(([label,value])=>label!=='Rest / Wait'||timingMinutes(value)!==null||timingRange(value)!==null);return '<div class="metric timing-metric"><span class="muted">'+(r?.scaleInfo?'Original recipe time':'Total Time')+'</span><b class="timing-total">'+esc(formatRecipeMinutes(t.total))+'</b>'+(t.basis?'<div class="muted">'+esc(t.basis)+'</div>':'')+parts.map(([label,value])=>'<div class="timing-detail"><span>'+esc(label)+'</span><span>'+esc(formatRecipeMinutes(value))+'</span></div>').join('')+'</div>';}
 function renderIngredients(r){
  if(!r.ingredients.length)return '<p class="muted">See the full original recipe below for exact ingredients.</p>';
  const candidates=Array.isArray(r.ingredientBlocks)?r.ingredientBlocks:[];
