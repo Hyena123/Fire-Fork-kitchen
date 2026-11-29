@@ -83,6 +83,17 @@ The following cases were compared with their current authoritative Google Docs a
 
 **New regression and fix:** Never convert a retail `15 oz can` into a fabricated larger can when scaling chili. Leave the standard package size unchanged, warn about the number of packages, and preserve the same `15 oz` reference in cooking steps. Candidate CI passed at commit `470fcf80058bb85ea3d341b5b9b794c0027830ae`; staging deployment initiated at `6bee0d997ad90c99f4cc4b3333fd8cb8c1286056`. The unresolved stock/tomato step ambiguity is a blocker to universal accuracy claims.
 
+
+### Targeted live-staging PDF print test — November 29, 2026
+
+Executed an isolated browser test against the deployed staging application using a synthetic Loaded Brisket Baked Potatoes cook with 6 potatoes, one completed step, an actual 165°F meat / 350°F oven reading, and a synthetic note. The test intercepted `window.print()` to capture the exact generated print-report HTML before the browser print dialog; it did **not** download or visually inspect an iPhone-generated PDF.
+
+**PASS (9/9 content assertions):** 6 potatoes, 1.5–2 lb brisket, 2 Tbls olive oil, scaled cooking-step quantities, unchanged 75-minute bake, actual 165°F reading, 350°F oven reading, notes, and 1/2 completed-step count.
+
+**PASS (cancellation):** when the save-success confirmation was declined, the cook remained active and its completed step, note and temperature history were still stored.
+
+**Limitation:** Native iOS Save to Files/PDF output and pagination remain outside this browser-level test. User already confirmed the iPhone cancellation path; do not claim independent validation of their private PDF file.
+
 ## Release decision
 
 PR #6 remains **draft** until automated and authenticated UAT pass, unsafe quantity conversions are resolved or gated, and user explicitly authorizes the separate production merge. Production source remains `main`.
