@@ -218,6 +218,7 @@ function scalePlan(recipe,plan,reference){
    let out=s;
    if(s===oldFirst){
     out=out.replace(/^\s*\d+/,String(plan.birds)).replace(/\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*lb(?:\s*each)?/i,fmt(plan.sizeLb)+' lb each');
+    if(plan.birds>1)out=out.replace(/\bwhole turkey\b/i,'whole turkeys').replace(/\bspatchcock chicken\b(?!s)/i,'spatchcock chickens');
    }
    if(plan.birds!==oldCount){
     out=out.replace(/\bboth (?:birds|chickens|turkeys)\b/gi,plan.birds===1?'the bird':'all '+plan.birds+' birds')
@@ -228,6 +229,7 @@ function scalePlan(recipe,plan,reference){
   };
   const changed=reviseDerived(scaled,birdPhrase,birdPhrase);
   changed.recipe.serve=plan.birds+' '+plural;
+  changed.recipe.name=String(recipe.name||'').replace(/—\s*Two Birds$/i,'— '+plan.birds+' Birds');
   changed.recipe.scaleInfo={kind:'batch',message:'Cook each bird to its verified internal-temperature targets. More birds may require separate batches or a larger cooker; do not multiply per-bird cooking time by the bird count. Size affects cooking time, so begin temperature checks early.',originalTime:true};
   if(plan.birds>oldCount)changed.warnings.push('Check cooker/grate capacity and airflow before cooking '+plan.birds+' birds.');
   changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Individual meat weights and piece counts|Ingredient quantity needs manual review:.*(?:chicken|turkey)/i.test(w)))];
