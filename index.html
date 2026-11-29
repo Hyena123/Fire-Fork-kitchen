@@ -445,7 +445,7 @@ function meatCalcAmount(value){
  if(slash&&+slash[3]>0)return Number(slash[1]||0)+Number(slash[2])/Number(slash[3]);
  return null;
 }
-const meatCalcQuantity=String.raw`(?:\d+(?:\.\d+)?(?:\s*[¼½¾⅛⅜⅝⅞⅓⅔])?|[¼½¾⅛⅜⅝⅞⅓⅔]|\d+(?:\s+)?\d+\/\d+)`;
+const meatCalcQuantity=String.raw`(?:\d+(?:\s+)?\d+\/\d+|\d+(?:\.\d+)?(?:\s*[¼½¾⅛⅜⅝⅞⅓⅔])?|[¼½¾⅛⅜⅝⅞⅓⅔])`;
 function meatCalcRange(text){
  const re=new RegExp('^('+meatCalcQuantity+')(?:\\s*[-–—]\\s*('+meatCalcQuantity+'))?$');
  const m=re.exec(String(text).trim());if(!m)return null;
@@ -453,7 +453,7 @@ function meatCalcRange(text){
  return a!==null&&b!==null&&a>0&&b>=a?[a,b]:null;
 }
 function meatCalcReference(r){
- const meat=/\b(?:turkey|chicken|wings?|drums?|brisket|pork|beef|steaks?|ribs?|shrimp|fish|salmon|tilapia|lamb|meat)\b/i;
+ const meat=/\b(?:turkeys?|chickens?|wings?|drums?|brisket|pork|beef|steaks?|ribs?|shrimp|fish|salmon|tilapia|lamb|meat)\b/i;
  const lines=(r?.ingredientBlocks||[]).filter(x=>x?.kind==='ingredient').map(x=>x.text);
  const values=lines.length?lines:(r?.ingredients||[]);
  const re=new RegExp('('+meatCalcQuantity+'(?:\\s*[-–—]\\s*'+meatCalcQuantity+')?)\\s*(lb|lbs|pounds?|oz)\\b','gi');
@@ -481,7 +481,18 @@ function meatCalcSeasonings(r){
   const text=String(entry?.text||'').trim();
   if(entry?.kind==='heading'){inWet=wet.test(text);continue}
   if(entry?.kind!=='ingredient')continue;
-  if(/\bper\s*(?:lb|pound)\b/i.test(text)||/^\s*per\s*(?:lb|pound)\s*:/i.test(text))continue;
+  
+  // Per-pound dry-brine salt is a rate, not a fixed batch amount.
+  if(/^\s*per\s*(?:lb|pound)\s*:/i.test(text)&&salt.test(text)&&!inWet){
+   const rates=[...text.matchAll(new RegExp('('+meatCalcQuantity+')\\s*(tsp|Tbls|tbsp|teaspoons?|tablespoons?)\\s*([^,;]*?)(?=\\s+or\\s+|$)','gi'))];
+   for(const match of rates){
+    const rate=meatCalcRange(match[1]);if(!rate||rate[0]!==rate[1])continue;
+    const unit=/^(Tbls|tbsp|tablespoons?)$/i.test(match[2])?'Tbls':'tsp';
+    if(/\bsalt\b/i.test(match[3])||/\b(?:Morton|Diamond Crystal)\b/i.test(match[3]))
+      results.push({name:match[3].trim().replace(/\.$/,'')+' kosher salt (per lb; choose one)',amount:rate[0],maxAmount:rate[1],unit,isSalt:true,perPound:true});
+   }
+   continue;
+  }
   const m=pattern.exec(text);if(!m)continue;
   const amount=meatCalcRange(m[1]);if(!amount)continue;
   const name=m[3];
@@ -496,8 +507,8 @@ function meatCalcSeasonings(r){
 function meatCalcFormat(n){return Number(n.toFixed(2)).toLocaleString('en-US',{maximumFractionDigits:2})}
 function meatCalcScale(items,reference,actual){
  if(!reference)return {error:'This recipe does not state one reliable starting meat weight. Open the recipe to confirm the amount before scaling.'};
- const low=FireForkMeatCalculator.scaleSeasonings(items.map(x=>({...x,amount:x.amount})),reference.max,actual);
- const high=FireForkMeatCalculator.scaleSeasonings(items.map(x=>({...x,amount:x.maxAmount??x.amount})),reference.min,actual);
+ const low=FireForkMeatCalculator.scaleSeasonings(items.map(x=>({...x,amount:x.perPound?x.amount*reference.max:x.amount,perPound:false})),reference.max,actual);
+ const high=FireForkMeatCalculator.scaleSeasonings(items.map(x=>({...x,amount:x.perPound?(x.maxAmount??x.amount)*reference.min:(x.maxAmount??x.amount),perPound:false})),reference.min,actual);
  if(low.error||high.error)return {error:low.error||high.error};
  return {factor:[actual/reference.max,actual/reference.min],items:items.map((x,i)=>({name:x.name,unit:x.unit,min:low.items[i].amount,max:high.items[i].amount,isSalt:x.isSalt}))};
 }
