@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: '22'
       - name: Syntax and smoke assertions
-        run: node --test tests/smoke.test.cjs
+        run: node --test tests/*.test.cjs
