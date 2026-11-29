@@ -83,3 +83,16 @@ test('bad inputs, count overflow, and wrong recipe modes are rejected',()=>{
  assert.match(scaling.scalePlan(shrimp,{mode:'potatoes',potatoes:3},null).error,/different scaling input/);
  assert.match(scaling.scalePlan(shrimp,{mode:'shrimp',people:4,shrimpEach:8,size:'jumbo'},null).error,/valid counts/);
 });
+
+
+test('retail package size remains 15 oz instead of becoming a fictitious can size',()=>{
+ const source={name:'Oven-Braised Brisket Chili',
+  ingredients:['2–2½ lb cooked smoked brisket','2 standard 15 oz cans plain black beans','2 Tbls tomato paste'],
+  steps:[{text:'Add 2 standard 15 oz cans plain black beans.'},{text:'Warm to 165°F.'}]};
+ const out=scaling.scale(source,{min:2,max:2.5},5);
+ assert.equal(out.recipe.ingredients[0],'5 lb cooked smoked brisket');
+ assert.equal(out.recipe.ingredients[1],'2 standard 15 oz cans plain black beans');
+ assert.match(out.warnings.join(' '),/Package count must be checked separately/);
+ assert.match(out.recipe.steps[0].text,/15 oz cans/);
+ assert.match(out.recipe.steps[1].text,/165°F/);
+});
