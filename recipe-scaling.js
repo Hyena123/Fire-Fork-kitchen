@@ -147,6 +147,11 @@ function scale(recipe,ref,actual){
 }
 
 /* Recipe-specific plans use real counts/servings instead of pretending they are weights. */
+function isMeatRecipe(recipe){
+ const rows=recipe?.ingredients||[];
+ return rows.some(text=>/\b(?:chickens?|turkeys?|pork|beef|brisket|shrimp|salmon|tilapia|meat|wings?|drums?|steaks?|ribs?|patties|ground beef)\b/i.test(text)&&
+ !/\b(?:stock|broth|extract|sauce|oil|powder|seasonings?|drippings?)\b/i.test(text));
+}
 function modeFor(recipe){
  const name=String(recipe?.name||'');
  if(/\bloaded brisket baked potatoes\b/i.test(name))return 'potatoes';
@@ -282,7 +287,7 @@ function scalePlan(recipe,plan,reference){
  }
  return {error:'Unsupported scaling mode.'};
 }
-const api={scale,guide,number,parseMeasurements,modeFor,planningDefaults,validPlan,scalePlan};
+const api={scale,guide,number,parseMeasurements,modeFor,isMeatRecipe,planningDefaults,validPlan,scalePlan};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.FireForkRecipeScaling=api;
 })(typeof window!=='undefined'?window:globalThis);
