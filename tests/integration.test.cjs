@@ -73,3 +73,15 @@ test('meat guidance never automatically scales cooking duration',()=>{
  assert.match(core.cookingGuidance('brisket',1).message,/not to a formula/);
  assert.match(html,/Cooking duration is not scaled by weight/);
 });
+
+test('customer form has only one primary weight input; recipe weight is display-only',()=>{
+ const dialog=html.match(/<dialog id="meatCalc"[\s\S]*?<\/dialog>/)?.[0];
+ assert.ok(dialog,'Calculator dialog missing');
+ const main=dialog.match(/<div class="meat-calc-main">[\s\S]*?<\/div>/)?.[0];
+ assert.ok(main,'Main input region missing');
+ assert.deepEqual([...main.matchAll(/<input[^>]+id="([^"]+)"/g)].map(x=>x[1]),['meatCalcActual']);
+ assert.match(main,/Recipe starting weight is read automatically|starting recipe weight is read automatically/i);
+ assert.doesNotMatch(main,/id="meatCalcReference" type="number"/);
+ assert.match(dialog,/<details class="meat-calc-advanced">/);
+ assert.match(dialog,/v2/);
+});
