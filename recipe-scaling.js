@@ -140,7 +140,132 @@ function scale(recipe,ref,actual){
  if(measureMappings.length===0)result.scaleWarnings.push('No reliably measurable ingredients could be adjusted; review the original recipe.');
  return {recipe:result,warnings:result.scaleWarnings,changedIngredients:measureMappings.length,changedSteps:result.steps.filter((s,i)=>String(typeof s==='string'?s:s.text)!==String(typeof recipe.steps[i]==='string'?recipe.steps[i]:recipe.steps[i]?.text)).length};
 }
-const api={scale,guide,number,parseMeasurements};
+
+/* Recipe-specific plans use real counts/servings instead of pretending they are weights. */
+function modeFor(recipe){
+ const name=String(recipe?.name||'');
+ if(/\bloaded brisket baked potatoes\b/i.test(name))return 'potatoes';
+ if(/\blime\s*&\s*ember shrimp\b/i.test(name))return 'shrimp';
+ if(/\b(?:whole turkey|spatchcock chickens?|whole chickens?)\b/i.test(name))return 'birds';
+ return 'weight';
+}
+function planningDefaults(recipe){
+ const mode=modeFor(recipe),ingredients=recipe?.ingredients||[];
+ if(mode==='birds'){
+  const first=ingredients.find(x=>/\b(?:turkey|chicken|birds?)\b/i.test(x)&&/\blb\b/i.test(x))||'';
+  const count=Number(/^\s*(\d+)\b/.exec(first)?.[1]||1);
+  const r=first.match(/(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*lb\s*each/i);
+  const single=/(\d+(?:\.\d+)?)\s*lb\b/i.exec(first);
+  const each=r?(Number(r[1])+Number(r[2]))/2:single?Number(single[1]):null;
+  return {mode,birds:count,sizeLb:each,source:first};
+ }
+ if(mode==='potatoes'){
+  const first=ingredients.find(x=>/\b(?:russet potatoes|baking potatoes)\b/i.test(x))||'';
+  return {mode,potatoes:Number(/^\s*(\d+)/.exec(first)?.[1]||3),source:first};
+ }
+ if(mode==='shrimp'){
+  const first=ingredients.find(x=>/\bshrimp\b/i.test(x)&&/\d/.test(x))||'';
+  const m=/(\d+)\s*[-–—]\s*(\d+)\s*(?:medium\s+or\s+large\s+)?shrimp/i.exec(first);
+  return {mode,people:3,shrimpEach:m?Math.round((Number(m[1])+Number(m[2]))/6):7,size:'medium',referenceCount:m?(Number(m[1])+Number(m[2]))/2:21,source:first};
+ }
+ return {mode};
+}
+function validPlan(plan){
+ if(!plan||typeof plan!=='object')return false;
+ if(plan.mode==='birds')return Number.isInteger(plan.birds)&&plan.birds>=1&&plan.birds<=12&&Number.isFinite(plan.sizeLb)&&plan.sizeLb>=.5&&plan.sizeLb<=40&&plan.birds*plan.sizeLb<=200;
+ if(plan.mode==='potatoes')return Number.isInteger(plan.potatoes)&&plan.potatoes>=1&&plan.potatoes<=50;
+ if(plan.mode==='shrimp')return Number.isInteger(plan.people)&&plan.people>=1&&plan.people<=30&&Number.isInteger(plan.shrimpEach)&&plan.shrimpEach>=1&&plan.shrimpEach<=30&&plan.people*plan.shrimpEach<=200&&['medium','large'].includes(plan.size);
+ if(plan.mode==='weight')return Number.isFinite(plan.weight)&&plan.weight>=.1&&plan.weight<=200;
+ return false;
+}
+function replaceText(value,replacement){
+ const original=String(value?.text??value??'');
+ const replaced=replacement(original);
+ if(typeof replaced!=='string'||replaced===original)return value;
+ // Retain the source's bold styling wherever the unchanged text remains.
+ const pre=[...original].findIndex((c,i)=>c!==replaced[i]);
+ const left=pre<0?Math.min(original.length,replaced.length):pre;
+ let right=0;while(right<original.length-left&&right<replaced.length-left&&original[original.length-right-1]===replaced[replaced.length-right-1])right++;
+ const view=richReplace(typeof value==='string'?{text:original}:value,[{start:left,end:original.length-right,value:replaced.slice(left,replaced.length-right)}]);
+ return typeof value==='string'?view.text:{...value,...view};
+}
+function reviseDerived(result,ingredientRewrite,stepRewrite){
+ const original=result.recipe,updated={...original};
+ updated.ingredientBlocks=(original.ingredientBlocks||[]).map(b=>b.kind==='ingredient'?replaceText(b,ingredientRewrite):b);
+ updated.ingredients=updated.ingredientBlocks.filter(b=>b.kind==='ingredient').map(b=>b.text);
+ updated.steps=(original.steps||[]).map(s=>replaceText(s,stepRewrite));
+ result.recipe=updated;
+ result.changedSteps=updated.steps.filter((s,i)=>String(s?.text??s)!==String(original.steps[i]?.text??original.steps[i])).length+result.changedSteps;
+ result.warnings=[...new Set(updated.scaleWarnings||result.warnings||[])];
+ return result;
+}
+function scalePlan(recipe,plan,reference){
+ if(!validPlan(plan))return {error:'Enter valid counts and sizes for this recipe.'};
+ const mode=modeFor(recipe);
+ if(plan.mode!==mode)return {error:'This recipe requires a different scaling input.'};
+ if(mode==='weight')return scale(recipe,reference,plan.weight);
+ if(mode==='birds'){
+  if(!reference)return {error:'No reliable original bird weight was found in the recipe.'};
+  const defaults=planningDefaults(recipe);
+  const total=plan.birds*plan.sizeLb;
+  const scaled=scale(recipe,reference,total);
+  if(scaled.error)return scaled;
+  const oldCount=defaults.birds;
+  const oldFirst=defaults.source;
+  const meatName=/turkey/i.test(recipe.name)?'turkey':'chicken';
+  const plural=plan.birds===1?meatName:meatName+'s';
+  const birdPhrase=(s)=>{
+   let out=s;
+   if(s===oldFirst){
+    out=out.replace(/^\s*\d+/,String(plan.birds)).replace(/\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?\s*lb(?:\s*each)?/i,fmt(plan.sizeLb)+' lb each');
+   }
+   if(plan.birds!==oldCount){
+    out=out.replace(/\bboth (?:birds|chickens|turkeys)\b/gi,plan.birds===1?'the bird':'all '+plan.birds+' birds')
+      .replace(/\bthe two birds\b/gi,plan.birds===1?'the bird':'the '+plan.birds+' birds')
+      .replace(/\btwo birds\b/gi,plan.birds===1?'one bird':plan.birds+' birds');
+   }
+   return out;
+  };
+  const changed=reviseDerived(scaled,birdPhrase,birdPhrase);
+  changed.recipe.serve=plan.birds+' '+plural;
+  changed.recipe.scaleInfo={kind:'batch',message:'Cook each bird to its verified internal-temperature targets. More birds may require separate batches or a larger cooker; do not multiply per-bird cooking time by the bird count. Size affects cooking time, so begin temperature checks early.',originalTime:true};
+  if(plan.birds>oldCount)changed.warnings.push('Check cooker/grate capacity and airflow before cooking '+plan.birds+' birds.');
+  changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Individual meat weights and piece counts|Ingredient quantity needs manual review:.*(?:chicken|turkey)/i.test(w)))];
+  changed.warnings=changed.recipe.scaleWarnings;
+  return changed;
+ }
+ if(mode==='potatoes'){
+  const original=planningDefaults(recipe).potatoes;
+  if(!reference||!original)return {error:'Original potato portions could not be determined.'};
+  const multiplier=plan.potatoes/original;
+  const base=reference.max,scaled=scale(recipe,{min:base,max:base},base*multiplier);
+  if(scaled.error)return scaled;
+  const oldRx=new RegExp('\\b'+original+'(?=\\s+(?:large\\s+)?(?:russet\\s+)?potatoes\\b)','gi');
+  const phrase=x=>x.replace(oldRx,String(plan.potatoes));
+  const changed=reviseDerived(scaled,phrase,phrase);
+  changed.recipe.serve=String(plan.potatoes);
+  changed.recipe.scaleInfo={kind:'batch',message:'One potato per person. Baking each potato takes about the original time at the same size and oven temperature; additional racks or batches may require longer total elapsed time. Recheck tenderness and internal doneness.',originalTime:true};
+  changed.recipe.scaleWarnings=changed.warnings.filter(w=>!/\bIngredient quantity needs manual review: \d+ large russet potatoes/i.test(w));
+  changed.warnings=changed.recipe.scaleWarnings;
+  return changed;
+ }
+ if(mode==='shrimp'){
+  const defaults=planningDefaults(recipe),count=plan.people*plan.shrimpEach;
+  const baseline=defaults.referenceCount;
+  const scaled=scale(recipe,{min:baseline,max:baseline},count);
+  if(scaled.error)return scaled;
+  const countRx=/\b18\s*[-–—]\s*24(?=\s+(?:(?:medium|large)\s+or\s+)?(?:medium|large)?\s*shrimp\b)/gi;
+  const shrimpRewrite=s=>s.replace(countRx,String(count)).replace(/\bmedium or large shrimp\b/gi,plan.size+' shrimp');
+  const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
+  changed.recipe.serve=String(plan.people);
+  changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
+  changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]),'Seasonings use the midpoint of the original 18–24 shrimp for 3 servings (21 shrimp); adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
+  changed.warnings=changed.recipe.scaleWarnings;
+  return changed;
+ }
+ return {error:'Unsupported scaling mode.'};
+}
+const api={scale,guide,number,parseMeasurements,modeFor,planningDefaults,validPlan,scalePlan};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.FireForkRecipeScaling=api;
 })(typeof window!=='undefined'?window:globalThis);
