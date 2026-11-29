@@ -122,8 +122,12 @@ function scale(recipe,ref,actual){
  for(const step of recipe.steps||[]){
   const text=String(typeof step==='string'?step:step.text||'');
   const edits=rateEdits(text,Number(actual));
-  for(const m of edits.length?[]:parseMeasurements(text)){
-   const nearby=text.slice(m.end,m.end+75).toLowerCase();
+  const stepMeasures=edits.length?[]:parseMeasurements(text);
+  for(let mi=0;mi<stepMeasures.length;mi++){
+   const m=stepMeasures[mi],next=stepMeasures[mi+1];
+   // A measurement's ingredient name ends before the NEXT measurement.
+   // Without this boundary, repeated butter words can outscore the oil preceding it.
+   const nearby=text.slice(m.end,next?next.start:Math.min(text.length,m.end+80)).toLowerCase();
    const options=measureMappings.filter(x=>x.unit===m.unit&&Math.abs(x.low-m.low)<.001&&Math.abs(x.high-m.high)<.001);
    const scored=options.map(x=>{
     const words=x.source.slice(x.end).toLowerCase().match(/[a-z]{4,}/g)||[];
@@ -131,6 +135,7 @@ function scale(recipe,ref,actual){
     return {x,score:informative.filter(w=>nearby.includes(w)).length};
    }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
    if(scored.length&&(!scored[1]||scored[0].score>scored[1].score))edits.push({start:m.start,end:m.end,value:scored[0].x.scaled});
+   else if(options.length)result.scaleWarnings.push('Cooking step quantity could not be matched confidently: '+text.slice(0,160));
   }
   const view=richReplace(typeof step==='string'?{text:step}:step,edits);
   result.steps.push(typeof step==='string'?view.text:{...step,...view});
