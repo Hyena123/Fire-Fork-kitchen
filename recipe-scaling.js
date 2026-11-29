@@ -63,7 +63,7 @@ function guide(recipe,actual,ref){
  let kind='unknown',message='Cooking time cannot be reliably recalculated from weight alone. Follow the original method and temperature checks.';
  if(/\b(brisket|whole turkey|pork shoulder|pork butt|pulled pork)\b/.test(n)){
   kind='variable';message='Larger or thicker cuts may need a longer cook, but time does not increase proportionally with weight. The original time is a reference only; use the specified internal-temperature and tenderness checks, and allow a scheduling buffer.';
- }else if(/\b(burgers?|patty|patties|steaks?|chops?|wings?|drums?|shrimp)\b/.test(n)){
+ }else if(/\b(hamburgers?|burgers?|patty|patties|steaks?|chops?|wings?|drums?|shrimp)\b/.test(n)){
   kind='batch';message='With the same thickness and equipment temperature, cook each batch for the original time range. More meat may require additional batches, not longer time per piece. Check doneness for each batch.';
  }
  return {kind,message,originalTime:true,actualLb:actual,referenceLb:[ref.min,ref.max]};
