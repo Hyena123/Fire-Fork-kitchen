@@ -67,6 +67,22 @@ Risk tier: **normal enhancement with elevated privacy/authentication review** be
 - **Same-origin caution:** GitHub Pages production and staging share `hyena123.github.io`; separate storage keys are an application convention, not a browser isolation boundary. Keep staging source trusted.
 - **Review gate:** Maintain PR #6 as a draft; obtain explicit user approval before merging or publishing production. Avoid claiming all recipe variants scale correctly until expanded exception review and authorization-path UAT are complete.
 
+
+### Expanded six-recipe edge-case audit — November 29, 2026
+
+The following cases were compared with their current authoritative Google Docs and the development scaling engine. These are code-level comparisons, **not** independent physical cooking tests.
+
+| Recipe | Observed | Assessment |
+|---|---|---|
+| Alton Brown wings and drums | 2.16 lb baseline; at 3.24 lb, six ingredient quantities adjusted, original doneness guidance retained | PASS for measured seasoning values; batch-capacity review remains |
+| Thanksgiving whole turkey | At 2 × 14 lb, nine measurable ingredients adjusted; cooker capacity warning appears | PARTIAL: verify per-bird brining, equipment capacity and whole-turkey handling before recommending multiple birds |
+| Oven-braised brisket chili | 2–2.5 lb baseline; scaled ingredient values, but fixed 15 oz retail can size now remains unchanged with manual package-count warning | PARTIAL: recipe contains repeated stock and tomato amounts that the engine cannot always match confidently to steps; no silent accuracy claim |
+| City BBQ sliced brisket | 11.54 lb baseline; at 17.31 lb, five measurable ingredients adjusted including 36.6 g → 54.9 g salt | PASS for measured ingredients; cook time is non-linear |
+| Lime & Ember tilapia | 3 fillets, 5–7 oz each; weight-based scaling adjusts measured ingredients but does not scale 1 lime | PARTIAL: fillet count/size and whole lime need recipe-specific handling |
+| Pork shoulder steaks | 3–4 lb baseline; 6 lb test converts per-pound salt to 3 tsp Morton or 4.5 tsp Diamond Crystal | PASS for calculated seasoning; thickness and batches require user judgment |
+
+**New regression and fix:** Never convert a retail `15 oz can` into a fabricated larger can when scaling chili. Leave the standard package size unchanged, warn about the number of packages, and preserve the same `15 oz` reference in cooking steps. Candidate CI passed at commit `470fcf80058bb85ea3d341b5b9b794c0027830ae`; staging deployment initiated at `6bee0d997ad90c99f4cc4b3333fd8cb8c1286056`. The unresolved stock/tomato step ambiguity is a blocker to universal accuracy claims.
+
 ## Release decision
 
 PR #6 remains **draft** until automated and authenticated UAT pass, unsafe quantity conversions are resolved or gated, and user explicitly authorizes the separate production merge. Production source remains `main`.
