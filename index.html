@@ -331,9 +331,10 @@ window.addEventListener('storage',async e=>{
 function recipeScalingPlan(c){
  const raw=c?.scale;
  if(!raw||!window.FireForkRecipeScaling)return null;
- if(raw.mode&&FireForkRecipeScaling.validPlan(raw))return raw;
+ const mode=FireForkRecipeScaling.modeFor(recipe(c));
+ if(raw.mode===mode&&FireForkRecipeScaling.validPlan(raw))return raw;
  // Restore older saved single-weight sessions without rewriting their storage.
- if(!raw.mode&&FireForkRecipeScaling.modeFor(recipe(c))==='weight'&&Number(raw.weight)>=.1&&Number(raw.weight)<=200)return {mode:'weight',weight:Number(raw.weight)};
+ if(raw.mode===undefined&&mode==='weight'&&['string','number'].includes(typeof raw.weight)&&Number(raw.weight)>=.1&&Number(raw.weight)<=200)return {mode:'weight',weight:Number(raw.weight)};
  return null;
 }
 function effectiveRecipe(c){
@@ -345,9 +346,11 @@ function effectiveRecipe(c){
 }
 function renderScalingControl(c){
  const source=recipe(c),defaults=FireForkRecipeScaling.planningDefaults(source),mode=defaults.mode,plan=recipeScalingPlan(c);
- const reference=meatCalcReference(source),applied=!!plan,activePlan=applied?plan:defaults;
- if(mode==='weight'&&!reference&&!FireForkRecipeScaling.isMeatRecipe(source))return '';
- if(mode==='weight'&&!reference)return '<div class="recipe-scale"><strong>Scale recipe</strong><p class="notice">No reliable starting meat weight is recorded, so automatic scaling is unavailable. The original recipe remains unchanged.</p></div>';
+ const reference=meatCalcReference(source),derived=plan?FireForkRecipeScaling.scalePlan(source,plan,reference):null;
+ const applied=!!derived?.recipe&&!derived.error,activePlan=applied?plan:defaults;
+ const recover=c.scale!=null&&!applied?'<p class="notice" role="status">Showing original quantities. Your saved scaling plan could not be applied to this recipe.</p><button type="button" class="secondary" onclick="clearRecipeScale()">Clear saved scaling plan</button>':'';
+ if(mode==='weight'&&!reference&&!FireForkRecipeScaling.isMeatRecipe(source)&&!recover)return '';
+ if(mode==='weight'&&!reference)return '<div class="recipe-scale"><strong>Scale recipe</strong>'+recover+'<p class="notice">No reliable starting meat weight is recorded, so automatic scaling is unavailable. The original recipe remains unchanged.</p></div>';
  const original=reference?meatCalcFormat(reference.min)+(reference.max!==reference.min?'–'+meatCalcFormat(reference.max):'')+' lb':'Not a weight-based recipe';
  let fields='';
  const field=(id,label,value,min,max,step='1')=>'<label for="'+id+'">'+label+'<input id="'+id+'" type="number" inputmode="decimal" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(value??'')+'" required></label>';
@@ -361,7 +364,7 @@ function renderScalingControl(c){
   fields=field('scalePeople','How many people?',activePlan.people,1,30)+field('scaleShrimpEach','Shrimp per person',activePlan.shrimpEach,1,30)+
   '<label for="scaleShrimpSize">Shrimp size<select id="scaleShrimpSize"><option value="medium" '+(activePlan.size==='medium'?'selected':'')+'>Medium</option><option value="large" '+(activePlan.size==='large'?'selected':'')+'>Large</option></select></label>';
  }else fields=field('recipeScaleWeight','How much meat do you have? (lb)',activePlan.weight??'',.1,200,'any');
- const info=applied?effectiveRecipe(c).scaleInfo:null,warnings=applied?(effectiveRecipe(c).scaleWarnings||[]):[];
+ const info=applied?derived.recipe.scaleInfo:null,warnings=applied?(derived.recipe.scaleWarnings||[]):[];
  let view='Scaled cooking view';
  if(mode==='birds'&&applied)view=plan.birds+' birds, '+meatCalcFormat(plan.sizeLb)+' lb each';
  else if(mode==='potatoes'&&applied)view=plan.potatoes+' loaded potatoes / people';
@@ -369,7 +372,7 @@ function renderScalingControl(c){
  else if(mode==='shrimp'&&applied)view=(plan.people*plan.shrimpEach)+' '+plan.size+' shrimp for '+plan.people+' people';
  else if(applied)view=meatCalcFormat(plan.weight)+' lb meat';
  const basis=mode==='weight'?'Original meat: '+original+'.':mode==='birds'?'Original: '+esc(defaults.source||'whole birds')+'.':mode==='potatoes'?'Original: '+defaults.potatoes+' potatoes for '+defaults.potatoes+' people.':mode==='tilapia'?'Original: '+esc(defaults.source||'Tilapia fillet count not recorded')+'.':'Original: '+esc(defaults.source||'Shrimp quantity not recorded')+(defaults.people?' for '+esc(defaults.people)+' servings.':'.');
- return '<div class="recipe-scale"><strong>Scale this recipe</strong><p class="muted">'+basis+' Changes affect only this cooking session, not the Google Doc.</p><div class="recipe-scale-fields">'+fields+
+ return '<div class="recipe-scale"><strong>Scale this recipe</strong>'+recover+'<p class="muted">'+basis+' Changes affect only this cooking session, not the Google Doc.</p><div class="recipe-scale-fields">'+fields+
  '<button type="button" onclick="applyRecipeScale()">Apply to recipe</button>'+(applied?'<button type="button" class="secondary" onclick="clearRecipeScale()">Original amounts</button>':'')+'</div>'+
  (applied?'<p class="scaled-banner">✓ '+esc(view)+' — ingredients and matching cooking steps are adjusted below.</p><p class="notice"><strong>Cooking time:</strong> '+esc(info?.message||'Original cooking-time guidance remains in effect.')+' Original temperatures and doneness targets are unchanged.</p>':
  '<p class="muted">Adjust the values above, then apply to the ingredients and cooking steps below.</p>')+
