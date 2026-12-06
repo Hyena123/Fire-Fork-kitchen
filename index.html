@@ -155,12 +155,16 @@ function collectDocContent(content,lines,lists={},counters=new Map()){
   if(item.tableOfContents)collectDocContent(item.tableOfContents.content,lines,lists,counters);
  }
 }
+function isArchivalRecipeTab(title){
+ return /^(?:(?:recipe|cook|cooking|test|version|revision)\s+)?(?:notes?|history|historical|archives?|archived)\b/i.test(String(title||'').trim());
+}
 function getGoogleDocLines(doc){
  const tabs=[],seen=new Set();
  const visit=tab=>{const id=tab.tabProperties?.tabId||tab.tabId;if(id&&seen.has(id))return;if(id)seen.add(id);tabs.push(tab);(tab.childTabs||[]).forEach(visit)};
  (doc.tabs||[]).forEach(visit);
- const recipeTabs=tabs.filter(tab=>/^recipe$/i.test(String(tab.tabProperties?.title??tab.title??'').trim()));
- if(recipeTabs.length>1||(!recipeTabs.length&&tabs.length>1))throw Error('This document needs one clearly named Recipe tab. Open the master recipe to choose the current instructions.');
+ const title=tab=>String(tab?.tabProperties?.title??tab?.title??'').trim();
+ const recipeTabs=tabs.filter(tab=>/^recipe$/i.test(title(tab)));
+ if(recipeTabs.length>1||(!recipeTabs.length&&(tabs.length>1||isArchivalRecipeTab(title(tabs[0])))))throw Error('This document needs one clearly named Recipe tab. Open the master recipe to choose the current instructions.');
  const selected=recipeTabs[0]||tabs[0],body=selected?(selected.documentTab||selected):doc,lines=[];
  collectDocContent(body.body?.content,lines,body.lists||doc.lists||{});
  return lines;
@@ -170,7 +174,8 @@ function currentRecipeLines(lines){
  const markers=lines.map((line,index)=>/^Tab:\s*/i.test(line.text||'')?index:-1).filter(index=>index>=0);
  if(!markers.length)return lines;
  const recipes=markers.filter(index=>/^Tab:\s*Recipe\s*$/i.test(lines[index].text));
- if(recipes.length>1||(!recipes.length&&markers.length>1))return [];
+ const firstTitle=lines[markers[0]].text.replace(/^Tab:\s*/i,'');
+ if(recipes.length>1||(!recipes.length&&(markers.length>1||isArchivalRecipeTab(firstTitle))))return [];
  const start=recipes[0]??markers[0],end=markers.find(index=>index>start)??lines.length;
  return lines.slice(start+1,end);
 }
