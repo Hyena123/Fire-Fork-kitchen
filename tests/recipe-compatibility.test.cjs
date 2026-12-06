@@ -149,3 +149,22 @@ test('an explicitly archival tab cannot supply cooking instructions, including f
     assert.equal(parsed.steps.length, 1);
   }
 });
+
+test('optional cut guidance follows the measured ingredient through renames and unknown cuts', () => {
+  const app = dashboard();
+  app.window.FireForkMeatCalculator = true;
+  app.active = () => ({});
+  app.document.querySelector = () => ({});
+  app.document.getElementById('meatCalc').showModal = () => {};
+  app.document.getElementById('meatCalcActual').focus = () => {};
+  for (const [ingredient, expected] of [
+    ['2 lb pork shoulder steaks', 'pork-steak'], ['2 lb chicken wings', 'chicken-wings'],
+    ['2 lb brisket', 'brisket'], ['2 lb salmon', 'other'], ['water', 'other'],
+  ]) {
+    for (const name of ['Old Title', 'Rename mentions brisket and pork steak']) {
+      app.recipe = () => ({ name, ingredients: [ingredient] });
+      app.openMeatCalculator();
+      assert.equal(app.document.getElementById('meatCalcCut').value, expected);
+    }
+  }
+});
