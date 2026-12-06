@@ -168,3 +168,33 @@ test('optional cut guidance follows the measured ingredient through renames and 
     }
   }
 });
+
+test('saved plans that cannot be applied keep original quantities and offer explicit recovery', () => {
+  const app = dashboard();
+  const { createEngine, profileKey } = require('../recipe-scaling.js');
+  const engine = createEngine({ [profileKey('sample-bird')]: 'chicken' });
+  app.FireForkRecipeScaling = app.window.FireForkRecipeScaling = engine;
+  const source = { docId: 'sample-bird', ingredients: ['2 tsp salt'], steps: [] };
+  const weight = { docId: 'sample-weight', ingredients: ['2 lb beef', '2 tsp salt'], steps: [] };
+  const birds = { mode: 'birds', birds: 2, sizeLb: 4 };
+  for (const [snapshot, scale] of [
+    [source, birds], [source, { mode: 'weight', weight: 4 }], [source, { weight: 4 }],
+    [weight, birds], [weight, { mode: 'weight', weight: 250 }],
+    [{ ...weight, ingredients: ['water'] }, { weight: '4' }],
+  ]) {
+    const cook = { snapshot, scale, done: [0], notes: 'sample' };
+    const before = JSON.stringify(cook);
+    assert.equal(app.effectiveRecipe(cook), snapshot);
+    const markup = app.renderScalingControl(cook);
+    assert.match(markup, /Showing original quantities/);
+    assert.match(markup, /Clear saved scaling plan/);
+    assert.doesNotMatch(markup, /scaled-banner|adjusted below/);
+    assert.equal(JSON.stringify(cook), before);
+  }
+  const cook = { snapshot: weight, scale: { weight: '4' } };
+  const before = JSON.stringify(cook);
+  assert.equal(app.recipeScalingPlan(cook).mode, 'weight');
+  assert.match(app.renderScalingControl(cook), /scaled-banner/);
+  assert.equal(JSON.stringify(cook), before);
+  assert.doesNotMatch(app.renderScalingControl({ snapshot: weight }), /Clear saved scaling plan/);
+});
