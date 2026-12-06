@@ -1,0 +1,133 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+// Run the shipped dashboard with a signed-out DOM and no network access.
+function dashboard() {
+  const elements = new Map();
+  const document = {
+    addEventListener() {},
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { classList: { toggle() {} }, replaceChildren() {} });
+      return elements.get(id);
+    },
+  };
+  const context = vm.createContext({ document, window: { addEventListener() {} } });
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const src = /\bsrc="([^"]+)"/.exec(attrs)?.[1];
+    if (src && /^https?:/.test(src)) continue;
+    const source = src ? fs.readFileSync(path.join(root, src), 'utf8') : body;
+    vm.runInContext(source, context, { filename: src || 'index.html' });
+  }
+  return context;
+}
+
+function paragraph(content, style = 'NORMAL_TEXT', bullet) {
+  const parts = typeof content === 'string' ? [[content]] : content;
+  return { paragraph: {
+    paragraphStyle: { namedStyleType: style },
+    ...(bullet && { bullet: { listId: bullet } }),
+    elements: parts.map(([text, bold]) => ({ textRun: { content: text, textStyle: { bold: !!bold } } })),
+  } };
+}
+
+function tab(title, content, lists = {}) {
+  return { tabProperties: { title, tabId: title }, documentTab: { body: { content }, lists } };
+}
+
+function syntheticRecipe() {
+  return { tabs: [
+    tab('Notes', [paragraph('Instructions'), paragraph('1. Obsolete action.')]),
+    tab('Recipe', [
+      paragraph('Who can eat it?', 'HEADING_2'),
+      paragraph('Gluten-Free: verify broth label.'),
+      paragraph('Ingredients', 'HEADING_2'),
+      paragraph('Broth', 'HEADING_3'),
+      { table: { tableRows: [{ tableCells: [
+        { content: [paragraph('2 cups water')] }, { content: [paragraph('1 tsp dried mint')] },
+      ] }] } },
+      paragraph('Cooking steps', 'HEADING_2'),
+      paragraph('Warm', 'HEADING_3'),
+      paragraph([['Add '], ['1 tsp', true], [' mint & stir.']], 'NORMAL_TEXT', 'numbers'),
+      paragraph('Keep the lid nearby.'),
+      paragraph('Heat to 180°F for 3 minutes.', 'NORMAL_TEXT', 'numbers'),
+      paragraph('Finish', 'HEADING_3'),
+      paragraph('Serve <warm>.', 'NORMAL_TEXT', 'dots'),
+    ], { numbers: { listProperties: { nestingLevels: [{ glyphType: 'DECIMAL' }] } } }),
+  ] };
+}
+
+test('Recipe tab, nested table ingredients, dietary qualification and action sequence survive parsing', () => {
+  const app = dashboard();
+  const parsed = app.parseRecipeLines(app.getGoogleDocLines(syntheticRecipe()));
+  assert.deepEqual(Array.from(parsed.ingredients), ['2 cups water', '1 tsp dried mint']);
+  assert.deepEqual(Array.from(parsed.steps, s => [s.text, s.phase, s.number]), [
+    ['Add 1 tsp mint & stir.', 'Warm', 1],
+    ['Heat to 180°F for 3 minutes.', 'Warm', 2],
+    ['Serve <warm>.', 'Finish', 1],
+  ]);
+  const source = parsed.fullLines.map(line => app.renderSourceLine(line)).join('');
+  assert.match(source, /Gluten-Free: verify broth label/);
+  assert.doesNotMatch(source, /Obsolete/);
+  assert.match(app.renderIngredients(parsed), /<h3>Broth<\/h3>[\s\S]*2 cups water[\s\S]*1 tsp dried mint/);
+});
+
+test('method markup preserves phases, checkboxes, meaningful emphasis, notes and escaped text', () => {
+  const app = dashboard();
+  const parsed = app.parseRecipeLines(app.getGoogleDocLines(syntheticRecipe()));
+  const markup = app.renderCookingSteps(parsed, { done: [1] });
+  const inputs = [...markup.matchAll(/<input\b[^>]*>/g)].map(match => match[0]);
+  assert.equal(inputs.length, 3);
+  assert.deepEqual(inputs.map(input => /\bchecked\s+onchange/.test(input)), [false, true, false]);
+  assert.match(markup, /<h3>Warm<\/h3>[\s\S]*<strong>1 tsp<\/strong> mint &amp; stir\./);
+  assert.match(markup, /<\/label><p>Keep the lid nearby\.<\/p><label/);
+  assert.match(markup, /<strong>180°F<\/strong> for <strong>3 minutes<\/strong>/);
+  assert.match(markup, /<h3>Finish<\/h3>[\s\S]*Serve &lt;warm&gt;\./);
+});
+
+test('legacy flattened tabs and manual list markers keep exact action text and sequence', () => {
+  const app = dashboard();
+  const doc = { body: { content: [
+    'Tab: Recipe', 'Ingredients', '1 cup water', 'Instructions',
+    '1. Fill the cup.', '2) Set it down.', '• Cover the cup.',
+    'Tab: Notes', 'Instructions', '1. Superseded direction.',
+  ].map(text => paragraph(text)) } };
+  const parsed = app.parseRecipeLines(app.getGoogleDocLines(doc));
+  assert.deepEqual(Array.from(parsed.steps, step => app.stepLabel(step)), [
+    'Fill the cup.', 'Set it down.', 'Cover the cup.',
+  ]);
+});
+
+test('ambiguous tabs and a missing method are surfaced to the cook', async () => {
+  const app = dashboard();
+  assert.throws(() => app.getGoogleDocLines({ tabs: [tab('Old', []), tab('New', [])] }), /Recipe tab/);
+  app.apiRead = async () => ({ body: { content: [paragraph('Ingredients'), paragraph('1 cup water')] } });
+  await assert.rejects(app.loadGoogleDocument({ docId: 'synthetic-id' }), /No cooking steps/);
+});
+
+test('timing displays stated total, components and basis, including unknown durations', () => {
+  const app = dashboard();
+  const markup = app.renderRecipeTiming({ timing: { prep: 10, cook: 20, rest: 5, total: 35, basis: 'Synthetic estimate' } });
+  assert.match(markup, /Total Time[\s\S]*35 min[\s\S]*Synthetic estimate/);
+  assert.match(markup, /Prep[\s\S]*10 min[\s\S]*Cook[\s\S]*20 min[\s\S]*Rest \/ Wait[\s\S]*5 min/);
+  assert.match(app.renderRecipeTiming({}), /Not specified/);
+});
+
+test('only cooking steps automatically emphasize unit quantities across text runs', () => {
+  const app = dashboard();
+  for (const quantity of ['1 1/2 cups', '½ tsp', '2–3 Tbls', '3/4 fl oz', '1.5 lb']) {
+    const step = {
+      text: 'Add ' + quantity + ' now.',
+      runs: [{ text: 'Add ' + quantity.slice(0, 1) }, { text: quantity.slice(1) + ' now.' }],
+    };
+    const rendered = app.renderRecipeStep(step).replace(/<\/strong><strong>/g, '');
+    assert.equal(rendered, 'Add <strong>' + quantity + '</strong> now.');
+    const ingredient = app.renderIngredients({ ingredients: [quantity + ' water'] });
+    assert.doesNotMatch(ingredient, /<strong>/);
+  }
+});
