@@ -87,3 +87,8 @@ test('mixed count and measure cannot silently retain an unadjusted piece count',
   assert.ok(out.warnings.some(w => w.includes('piece count') && w.includes('4 slices bacon')));
   assert.ok(out.warnings.some(w => w.includes('manual review') && w.includes('3 eggs')));
 });
+
+test('a malformed restored identity cannot crash rendering or pick a name-based profile', () => {
+  assert.equal(scaling.modeFor({docId: {bad: true}, name: 'Whole Turkey'}), 'weight');
+  assert.equal(scaling.modeFor({docId: 24, id: 'g-example-turkey'}), 'birds');
+});
