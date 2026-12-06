@@ -19,7 +19,8 @@ function profileKey(docId) {
 }
 function createEngine(profiles = cookbookProfiles) {
 function profileFor(recipe) {
-  const id = recipe?.docId || /^g-([\w-]+)$/.exec(recipe?.id || '')?.[1]
+  const docId = typeof recipe?.docId === 'string' && /^[\w-]{1,256}$/.test(recipe.docId) ? recipe.docId : null;
+  const id = docId || /^g-([\w-]+)$/.exec(recipe?.id || '')?.[1]
     || /^https:\/\/docs\.google\.com\/document\/d\/([\w-]+)(?:\/|$)/.exec(recipe?.url || '')?.[1];
   return id && profiles[profileKey(id)];
 }
