@@ -600,7 +600,8 @@ function openMeatCalculator(){
  document.getElementById('meatCalcActual').value='';
  document.getElementById('meatCalcThickness').value='';
  document.querySelector('.meat-calc-advanced').open=false;
- document.getElementById('meatCalcCut').value=/\b(?:pork shoulder|pork steak)\b/i.test(r.name)?'pork-steak':/\bwings?\b/i.test(r.name)?'chicken-wings':/\bbrisket\b/i.test(r.name)?'brisket':'other';
+ const cutSource=ref?.source||'';
+ document.getElementById('meatCalcCut').value=/\bpork (?:shoulder|steak)s?\b/i.test(cutSource)?'pork-steak':/\bwings?\b/i.test(cutSource)?'chicken-wings':/\bbrisket\b/i.test(cutSource)?'brisket':'other';
  updateMeatCalculator();document.getElementById('meatCalc').showModal();
  if(ref)document.getElementById('meatCalcActual').focus();
 }
