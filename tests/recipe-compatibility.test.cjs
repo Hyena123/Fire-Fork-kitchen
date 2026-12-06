@@ -198,3 +198,48 @@ test('saved plans that cannot be applied keep original quantities and offer expl
   assert.equal(JSON.stringify(cook), before);
   assert.doesNotMatch(app.renderScalingControl({ snapshot: weight }), /Clear saved scaling plan/);
 });
+
+test('rapid queued checklist changes persist, update progress, and retain live draft nodes', async () => {
+  const app = dashboard();
+  const cook = { id: 'sample', done: [], snapshot: { steps: ['Mix', 'Serve'] } };
+  const state = { active: cook.id, cooks: [cook] };
+  let stored = JSON.stringify(state);
+  app.localStorage = { getItem: () => stored, setItem: (_, value) => { stored = value; } };
+  app.navigator = { locks: { request: (_, callback) => callback() } };
+  app.fixture = state;
+  vm.runInContext("KEY='sample-user'; state=fixture", app);
+  const boxes = [0, 1].map(step => {
+    const label = { classList: { toggle(_, done) { label.done = done; } } };
+    return { dataset: { step }, closest: () => label };
+  });
+  app.document.getElementById('cookingChecklist').querySelectorAll = () => boxes;
+  let redraws = 0;
+  const draft = app.document.getElementById('m');
+  draft.value = '172';
+  app.render = () => { redraws++; draft.value = ''; };
+  await Promise.all([app.toggle(0, true), app.toggle(1, true), app.toggle(0, false)]);
+  assert.deepEqual(JSON.parse(stored).cooks[0].done, [1]);
+  assert.deepEqual(boxes.map(input => input.checked), [false, true]);
+  assert.deepEqual(boxes.map(input => input.closest().done), [false, true]);
+  assert.equal(app.document.getElementById('cookingProgress').textContent, '1/2');
+  assert.equal(app.document.getElementById('m'), draft);
+  assert.equal(draft.value, '172');
+  assert.equal(redraws, 0);
+
+  // Changing selected cook after queuing must never paint its sibling's checkmarks.
+  app.document.getElementById('cookingProgress').textContent = 'another cook';
+  const pending = app.toggle(0, true);
+  vm.runInContext("state.active='another-cook'", app);
+  await pending;
+  assert.equal(app.document.getElementById('cookingProgress').textContent, 'another cook');
+  assert.deepEqual(JSON.parse(stored).cooks[0].done, [1, 0]);
+
+  // Signing out before the lock is acquired must skip both storage and DOM changes.
+  vm.runInContext("state.active='sample'", app);
+  const prior = stored;
+  const departing = app.toggle(0, false);
+  vm.runInContext('KEY=null', app);
+  assert.equal(await departing, false);
+  assert.equal(stored, prior);
+  assert.equal(app.document.getElementById('cookingProgress').textContent, 'another cook');
+});
