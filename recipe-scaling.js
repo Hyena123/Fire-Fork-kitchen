@@ -35,7 +35,7 @@ function number(s){
  const t=String(s).trim().replace(/(\d)\s+([¼½¾⅛⅜⅝⅞⅓⅔])/g,'$1$2');
  const m=/^(\d+(?:\.\d+)?)?([¼½¾⅛⅜⅝⅞⅓⅔])?$/.exec(t);
  if(m)return Number(m[1]||0)+(fractions[m[2]]||0)||null;
- const f=/^(\d+)?\s*(\d+)\/(\d+)$/.exec(t);
+ const f=/^(?:(\d+)\s+)?(\d+)\/(\d+)$/.exec(t);
  if(f&&Number(f[3])>0)return Number(f[1]||0)+Number(f[2])/Number(f[3]);
  return null;
 }
@@ -145,6 +145,9 @@ function scale(recipe,ref,actual){
   else if(unsafeRx.test(text))result.scaleWarnings.push('Curing quantities were not automatically adjusted.');
   else result.scaleWarnings.push('Per-pound ingredient instructions remain rates; calculate from your actual meat weight.');
   if(!edits.length&&!isWet&&!unsafeRx.test(text)&&!/^\s*per\s*(?:lb|pound)\s*:/i.test(text)&&/^\s*(?:about\s+|approximately\s+)?\d/.test(text))result.scaleWarnings.push('Ingredient quantity needs manual review: '+text);
+  if(edits.length && /^\s*\d+\s+(?:slices?|eggs?|pieces?|strips?|stalks?|sprigs?|heads?)\b/i.test(text)) {
+   result.scaleWarnings.push('Review the original piece count separately; only measured quantities were scaled: '+text);
+  }
   const view=richReplace(entry,edits);result.ingredientBlocks.push({...entry,...view});result.ingredients.push(view.text);
  }
  if(!result.ingredientBlocks.length)result.ingredients=[...(recipe.ingredients||[])];
@@ -258,22 +261,24 @@ function scalePlan(recipe,plan,reference){
   const ratioMin=plan.weight/reference.max,ratioMax=plan.weight/reference.min;
   const amount=(n,unit)=>range(n*ratioMin,n*ratioMax)+' '+unit;
   const sourceStock=(recipe.ingredients||[]).find(x=>/\bbeef stock\b/i.test(x)&&/\bstart with 2 cups\b/i.test(x));
-  const sourceBeans=(recipe.ingredients||[]).find(x=>/\b15 oz cans\b/i.test(x)&&/\bblack beans\b/i.test(x));
+  const sourceBeans=(recipe.ingredients||[]).find(x=>/^\s*2\s+(?:standard\s+)?15 oz cans\b/i.test(x)&&/\bblack beans\b/i.test(x));
   if(!sourceStock||!sourceBeans){
    scaled.recipe.scaleWarnings.push('Chili stock or bean baseline differs from the verified recipe; review all quantities manually.');
    scaled.warnings=scaled.recipe.scaleWarnings;return scaled;
   }
   const canMin=Math.max(1,Math.ceil(2*ratioMin)),canMax=Math.max(canMin,Math.ceil(2*ratioMax));
   const cans=range(canMin,canMax);
-  const fix=s=>s.replace(/\b2\s+(?:standard\s+)?15\s+oz\s+cans\b/gi,cans+' standard 15 oz cans')
-    .replace(/\b2\s+cans\s+black beans\s*\(15\s+oz\s+each\)/gi,cans+' cans black beans (15 oz each)')
-    .replace(/\bboth drained and rinsed 15 oz cans\b/gi,'the drained and rinsed 15 oz cans')
-    .replace(/\b2\s+cups\s+stock\b/gi,amount(2,'cups')+' stock')
+  const fixPackage=s=>s.replace(/\b2\s+(?:standard\s+)?15\s+oz\s+cans\b/gi,cans+' standard 15 oz '+(canMax===1?'can':'cans'))
+    .replace(/\b2\s+cans\s+black beans\s*\(15\s+oz\s+each\)/gi,cans+' '+(canMax===1?'can':'cans')+' black beans (15 oz each)')
+    .replace(/\bboth drained and rinsed 15 oz cans\b/gi,'the drained and rinsed 15 oz '+(canMax===1?'can':'cans'));
+  // Special matches run after general scaling. Never match the tail of an already-scaled range.
+  const fixStep=s=>fixPackage(s)
+    .replace(/(^|[^\d./–—-])2\s+cups\s+stock\b/gi,(_,prefix)=>prefix+amount(2,2*ratioMax>1?'cups':'cup')+' stock')
     .replace(/½\s+cup\s+reserved stock\b/gi,amount(.5,'cup')+' reserved stock')
-    .replace(/\b360\s+g\b/gi,amount(360,'g'))
-    .replace(/\bdivide among 7 bowls\b/gi,'Divide among serving bowls; the larger batch yields more portions');
-  const changed=reviseDerived(scaled,fix,fix);
-  changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Package count must be checked separately|Ingredient quantity needs manual review: 2 standard 15 oz cans|Cooking step quantity could not be matched confidently:/.test(w)))];
+    .replace(/(^|[^\d./–—-])360\s+g\b/gi,(_,prefix)=>prefix+amount(360,'g'))
+    .replace(/\bdivide among 7 bowls\b/gi,'divide among serving bowls');
+  const changed=reviseDerived(scaled,fixPackage,fixStep);
+  changed.recipe.scaleWarnings=[...new Set(changed.warnings.filter(w=>!/Package count must be checked separately.*15 oz cans.*black beans|Ingredient quantity needs manual review: 2 standard 15 oz cans/.test(w)))];
   changed.recipe.scaleWarnings.push('Bean quantities are rounded up to whole standard 15 oz cans ('+cans+'); adjust thickness and servings to taste. Original cooking times remain guidance, not multiplied.');
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
@@ -329,17 +334,18 @@ function scalePlan(recipe,plan,reference){
  }
  if(mode==='tilapia'){
   const defaults=planningDefaults(recipe);
-  if(!defaults.fillets||!defaults.sizeOz)return {error:'Original fillet count and 5–7 oz size must be recorded.'};
+  if(!defaults.fillets||!defaults.sizeOz)return {error:'Original fillet count and size must be recorded.'};
   const ratio=plan.fillets*plan.sizeOz/(defaults.fillets*defaults.sizeOz);
   const baseline=defaults.fillets*defaults.sizeOz/16;
   const scaled=scale(recipe,{min:baseline,max:baseline},baseline*ratio);
   if(scaled.error)return scaled;
   const originalLine=defaults.source;
   const fishLine=plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets')+' ('+fmt(plan.sizeOz)+' oz each)';
-  const rewrite=s=>/\btilapia fillets?\s*\([^)]*\boz\s+each\)/i.test(s)?s.replace(/\b\d+\s+tilapia fillets?\s*\([^)]*\boz\s+each\)/i,fishLine):s.replace(/\b3\s+tilapia fillets\b/gi,plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets'));
+  const filletCount=new RegExp('\\b'+defaults.fillets+'\\s+tilapia fillets?\\b','gi');
+  const rewrite=s=>/\btilapia fillets?\s*\([^)]*\boz\s+each\)/i.test(s)?s.replace(/\b\d+\s+tilapia fillets?\s*\([^)]*\boz\s+each\)/i,fishLine):s.replace(filletCount,plan.fillets+' tilapia '+(plan.fillets===1?'fillet':'fillets'));
   const changed=reviseDerived(scaled,rewrite,rewrite);
   changed.recipe.serve=String(plan.fillets);
-  changed.recipe.scaleInfo={kind:'batch',message:'Prepare coating for '+plan.fillets+' fillets, each '+fmt(plan.sizeOz)+' oz. Size/thickness can affect cooking time: keep the original 425°F conventional / 415°F convection setting, check early, and verify 145°F. Additional trays may require batches.',originalTime:true};
+  changed.recipe.scaleInfo={kind:'batch',message:'Prepare coating for '+plan.fillets+' fillets, each '+fmt(plan.sizeOz)+' oz. Size/thickness can affect cooking time: use the original oven setting and check the recipe’s doneness target. Additional trays may require batches.',originalTime:true};
   changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(originalLine)&&!/^Ingredient quantity needs manual review: 1 lime/.test(w)),
     'Seasoning and topping quantities scale with fillet count and average size; adjust coating coverage for unusually thick fillets.',
     'Original recipe uses 1 whole lime; leave it unchanged and adjust juice to taste.'])];
@@ -364,7 +370,7 @@ function scalePlan(recipe,plan,reference){
    .replace(/½\s+lime\b/gi,approxLime());
   const changed=reviseDerived(scaled,shrimpRewrite,shrimpRewrite);
   changed.recipe.serve=String(plan.people);
-  changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the original 145°F verification target and visual cues.',originalTime:true};
+  changed.recipe.scaleInfo={kind:'batch',message:'Use '+count+' '+plan.size+' shrimp ('+plan.shrimpEach+' per person). Cook in uncrowded batches as necessary. The original sear times are per batch, not multiplied by shrimp count. Use the temperature target and visual cues in the original recipe.',originalTime:true};
   changed.recipe.scaleWarnings=[...new Set([...(changed.warnings||[]).filter(w=>!w.includes(defaults.source)),'The lime amount is rounded to a practical quarter-lime measure.','Seasonings use the midpoint ('+fmt(baseline)+' shrimp) of the original '+defaults.source+' range; adjust to taste. Shrimp size can affect how quickly each batch cooks.'])];
   changed.warnings=changed.recipe.scaleWarnings;
   return changed;
