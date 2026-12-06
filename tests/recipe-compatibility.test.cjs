@@ -131,3 +131,21 @@ test('only cooking steps automatically emphasize unit quantities across text run
     assert.doesNotMatch(ingredient, /<strong>/);
   }
 });
+
+test('an explicitly archival tab cannot supply cooking instructions, including flattened legacy docs', async () => {
+  const app = dashboard();
+  const method = [paragraph('Instructions'), paragraph('1. An archived action.')];
+  for (const title of ['Notes', 'Recipe Notes', 'Version History', 'Historical Research', 'Archive']) {
+    for (const doc of [
+      { tabs: [tab(title, method)] },
+      { body: { content: [paragraph('Tab: ' + title), ...method] } },
+    ]) {
+      app.apiRead = async () => doc;
+      await assert.rejects(app.loadGoogleDocument({ docId: 'synthetic-id' }), /Recipe tab|No cooking steps/);
+    }
+  }
+  for (const title of ['', 'Tab 1', 'Sample dish']) {
+    const parsed = app.parseRecipeLines(app.getGoogleDocLines({ tabs: [tab(title, method)] }));
+    assert.equal(parsed.steps.length, 1);
+  }
+});
