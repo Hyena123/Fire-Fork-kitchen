@@ -243,3 +243,55 @@ test('rapid queued checklist changes persist, update progress, and retain live d
   assert.equal(stored, prior);
   assert.equal(app.document.getElementById('cookingProgress').textContent, 'another cook');
 });
+
+test('PDF report survives native print return until the cook explicitly returns or confirms saving', async () => {
+  const app = dashboard();
+  const cook = { id: 'cook-sample', done: [], readings: [], notes: 'Draft <text>', started: 0,
+    snapshot: { name: 'Test report', ingredients: ['1 tsp salt'], steps: ['Mix.'] } };
+  app.fixture = { active: cook.id, cooks: [cook] };
+  vm.runInContext("KEY='sample-owner'; state=fixture", app);
+  const report = app.document.getElementById('printReport');
+  report.replaceChildren = () => { report.innerHTML = ''; };
+  const bodyClasses = new Set();
+  app.document.body = { classList: { add: value => bodyClasses.add(value), remove: value => bodyClasses.delete(value) } };
+  for (const id of ['printCookReport', 'openCookReport']) app.document.getElementById(id).focus = () => {};
+  const finishButton = app.document.getElementById('confirmPrintedCook');
+  let printCount = 0, finishCount = 0;
+  app.window.print = () => { printCount++; };
+  app.finish = async () => { finishCount++; return true; };
+  app.confirm = () => false;
+
+  await app.finishPDF();
+  assert.equal(finishButton.hidden, true);
+  await app.confirmPrintedCook();
+  assert.equal(finishCount, 0);
+  app.printCookReport();
+  assert.equal(printCount, 1);
+  assert.match(report.innerHTML, /Test report[\s\S]*1 tsp salt[\s\S]*Mix\.[\s\S]*Draft &lt;text&gt;/);
+  assert.equal(bodyClasses.has('printingReport'), true);
+  assert.equal(finishButton.hidden, false);
+  assert.equal(finishCount, 0);
+  app.returnToCook();
+  assert.equal(bodyClasses.has('printingReport'), false);
+  assert.equal(report.innerHTML, '');
+  assert.equal(app.active().id, cook.id);
+
+  await app.finishPDF();
+  app.printCookReport();
+  await app.confirmPrintedCook();
+  assert.equal(finishCount, 0);
+  assert.equal(report.innerHTML, '');
+
+  await app.finishPDF();
+  app.printCookReport();
+  app.confirm = () => true;
+  await app.confirmPrintedCook();
+  assert.equal(finishCount, 1);
+  assert.equal(report.innerHTML, '');
+
+  await app.finishPDF();
+  vm.runInContext("KEY='different-owner'", app);
+  app.printCookReport();
+  assert.equal(report.innerHTML, '');
+  assert.equal(printCount, 3);
+});
