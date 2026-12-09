@@ -105,7 +105,7 @@ test('chili phase quantities follow ingredient measurements without stale warnin
     ]
   };
   const scaled = scaling.scalePlan(source, {mode: 'weight', weight: 3.75}, {min: 2, max: 2.5});
-  assert.equal(scaled.recipe.steps[0].text, 'Set out 3–3.75 Tbls tomato paste, 3–3.75 cups stock and 2.25–2.81 cups crushed tomatoes (about 540–675 g).');
+  assert.equal(scaled.recipe.steps[0].text, 'Set out 3–3¾ Tbls tomato paste, 3–3.75 cups stock and 2.25–2.81 cups crushed tomatoes (about 540–675 g).');
   assert.equal(scaled.recipe.steps[1].text, 'Stir for 10 seconds. Add 3–3.75 cups stock and 0.75–0.94 cup reserved stock as needed.');
   assert.equal(scaled.recipe.steps[2].text, 'Add the 3–4 drained and rinsed 15 oz cans of black beans. Simmer 30–40 minutes.');
   assert.equal(scaled.warnings.length, 1);
