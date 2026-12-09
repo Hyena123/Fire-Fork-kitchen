@@ -105,10 +105,10 @@ test('tiny positive amounts are explicit rather than zero, and small ranges stay
 test('larger spoons use tablespoons or a practical combination without double rounding',()=>{
  const fixture={ingredients:['8 lb beef','2 Tbls cumin','1 Tbls olive oil','1 cup stock'],steps:['Add 2 Tbls cumin and 1 Tbls olive oil. Add 1 cup stock.']};
  const out=scale(fixture,{min:8,max:8},13).recipe;
- assert.equal(out.ingredients[1],'3¼ Tbls cumin');
- assert.equal(out.ingredients[2],'1⅝ Tbls olive oil');
+ assert.equal(out.ingredients[1],'3 Tbls + ¾ tsp cumin');
+ assert.equal(out.ingredients[2],'1 Tbls + 1⅞ tsp olive oil');
  assert.equal(out.ingredients[3],'1.63 cups stock');
- assert.equal(out.steps[0],'Add 3¼ Tbls cumin and 1⅝ Tbls olive oil. Add 1.63 cups stock.');
+ assert.equal(out.steps[0],'Add 3 Tbls + ¾ tsp cumin and 1 Tbls + 1⅞ tsp olive oil. Add 1.63 cups stock.');
  const other=scale({ingredients:['24 lb beef','2 Tbls olive oil'],steps:['Add 2 Tbls olive oil.']},{min:24,max:24},13).recipe;
  assert.equal(other.ingredients[1],'1 Tbls + ¼ tsp olive oil');
  assert.equal(other.steps[0],'Add 1 Tbls + ¼ tsp olive oil.');
@@ -124,4 +124,11 @@ test('rounding can collapse a range without printing duplicate endpoints',()=>{
  const out=scale(fixture,{min:8,max:8},4).recipe;
  assert.equal(out.ingredients[1],'½ tsp cumin');
  assert.equal(out.steps[0],'Add ½ tsp cumin.');
+});
+
+test('per-pound wet-brine and curing instructions are not rounded or changed',()=>{
+ const fixture={ingredients:['2 lb beef','Wet brine: ½ tsp salt per pound','¼ tsp curing salt per pound'],steps:['For wet brine use ½ tsp salt per pound.','Use ¼ tsp curing salt per pound.']};
+ const out=scale(fixture,{min:2,max:2},4).recipe;
+ assert.deepEqual(out.ingredients.slice(1),fixture.ingredients.slice(1));
+ assert.deepEqual(out.steps,fixture.steps);
 });

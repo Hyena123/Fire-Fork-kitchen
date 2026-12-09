@@ -21,7 +21,7 @@ function dashboard() {
   for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const src = /\bsrc="([^"]+)"/.exec(attrs)?.[1];
     if (src && /^https?:/.test(src)) continue;
-    const source = src ? fs.readFileSync(path.join(root, src), 'utf8') : body;
+    const source = src ? fs.readFileSync(path.join(root, src.split('?')[0]), 'utf8') : body;
     vm.runInContext(source, context, { filename: src || 'index.html' });
   }
   return context;
@@ -294,4 +294,43 @@ test('PDF report survives native print return until the cook explicitly returns 
   app.printCookReport();
   assert.equal(report.innerHTML, '');
   assert.equal(printCount, 3);
+});
+
+test('scaled shrimp cook renders fractions and keeps progress, source, report and handoff consistent', async () => {
+  const app = dashboard();
+  const {createEngine,profileKey} = require('../recipe-scaling.js');
+  const engine=createEngine({[profileKey('synthetic-shrimp')]:'shrimp'});
+  app.FireForkRecipeScaling=app.window.FireForkRecipeScaling=engine;
+  const snapshot={docId:'synthetic-shrimp',name:'Synthetic shrimp',serve:'3',
+    ingredients:['20–22 medium or large shrimp','½ tsp cumin','¼ tsp coriander','1 Tbls olive oil'],
+    steps:[{text:'Pat the 20–22 medium or large shrimp dry.',number:1},{text:'Add ½ tsp cumin and ¼ tsp coriander.',number:2},{text:'Heat 1 Tbls olive oil. Cook for 2 minutes to 145°F.',number:1}],
+    cookingBlocks:[{kind:'heading',text:'Prepare'},{kind:'step',index:0},{kind:'step',index:1},{kind:'heading',text:'Cook'},{kind:'step',index:2}],timing:{cook:2}};
+  const cook={id:'synthetic-cook',snapshot,scale:{mode:'shrimp',people:2,shrimpEach:6,size:'medium'},done:[0],readings:[],notes:'saved draft',started:0};
+  const before=JSON.stringify(cook);
+  app.fixture={active:cook.id,cooks:[cook]};
+  vm.runInContext("KEY='sample-owner'; state=fixture",app);
+  const recipe=app.effectiveRecipe(cook);
+  assert.deepEqual(Array.from(recipe.ingredients),['12 medium shrimp','¼ tsp cumin','⅛ tsp coriander','1¾ tsp olive oil']);
+  const ingredients=app.renderIngredients(recipe), steps=app.renderCookingSteps(recipe,cook);
+  assert.match(ingredients,/¼ tsp cumin/);assert.match(ingredients,/⅛ tsp coriander/);assert.match(ingredients,/1¾ tsp olive oil/);
+  assert.match(steps,/<strong>¼ tsp<\/strong> cumin/);assert.match(steps,/<strong>⅛ tsp<\/strong> coriander/);assert.match(steps,/<strong>1¾ tsp<\/strong> olive oil/);
+  assert.match(steps,/<strong>2 minutes<\/strong>/);assert.match(steps,/<strong>145°F<\/strong>/);
+  assert.equal([...steps.matchAll(/type="checkbox"/g)].length,3);assert.equal(app.cookingProgress(recipe,cook),'1/3');
+  assert.equal(JSON.stringify(cook),before);
+  const report=app.document.getElementById('printReport');
+  report.replaceChildren=()=>{report.innerHTML='';};
+  app.document.body={classList:{add(){},remove(){}}};
+  app.document.getElementById('printCookReport').focus=()=>{};
+  app.document.getElementById('openCookReport').focus=()=>{};
+  await app.finishPDF();
+  assert.match(report.innerHTML,/¼ tsp cumin/);assert.match(report.innerHTML,/⅛ tsp coriander/);assert.match(report.innerHTML,/1¾ tsp olive oil/);
+  app.returnToCook();
+  let copied='',opened='';
+  app.navigator={clipboard:{writeText:async text=>{copied=text;}}};
+  app.alert=()=>{};app.window.open=url=>{opened=url;};
+  app.document.getElementById('ask').value='next';
+  await app.handoff();
+  assert.match(copied,/¼ tsp cumin/);assert.match(copied,/⅛ tsp coriander/);assert.match(copied,/1¾ tsp olive oil/);
+  assert.match(copied,/saved draft/);assert.equal(opened,'https://chatgpt.com/');
+  assert.equal(JSON.stringify(cook),before);
 });

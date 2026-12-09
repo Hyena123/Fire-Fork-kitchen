@@ -53,9 +53,9 @@ function spoonMeasure(low,high,unit){
  const lo=Math.round(low*multiplier),hi=Math.round(high*multiplier);
  const tsp=n=>n===0?'less than ⅛ tsp':eighthsText(n)+' tsp';
  if(lo===0)return hi===0?tsp(lo):tsp(lo)+' to '+tsp(hi);
- // Retain tablespoons when both endpoints are easily expressed in that unit.
- if(unit==='Tbls'&&lo>=24&&lo%3===0&&hi%3===0){
-  return eighthsText(lo/3)+(hi!==lo?'–'+eighthsText(hi/3):'')+' Tbls';
+ // Whole tablespoons are standard spoons; use teaspoons for fractions of one.
+ if(unit==='Tbls'&&lo>=24&&lo%24===0&&hi%24===0){
+  return String(lo/24)+(hi!==lo?'–'+String(hi/24):'')+' Tbls';
  }
  // A single large amount can be measured using whole tablespoons and teaspoons.
  if(unit==='Tbls'&&lo===hi&&lo>=24){
@@ -121,7 +121,7 @@ function guide(recipe,actual,ref){
 }
 
 function rateEdits(text,actual){
- if(!/\bper\s*(?:lb|pound)\b/i.test(text)||!saltRx.test(text)||unsafeRx.test(text))return [];
+ if(!/\bper\s*(?:lb|pound)\b/i.test(text)||!saltRx.test(text)||unsafeRx.test(text)||wetRx.test(text))return [];
  const measurements=parseMeasurements(text).filter(x=>['tsp','Tbls'].includes(x.unit));
  if(!measurements.length)return [];
  const edits=measurements.map(m=>({start:m.start,end:m.end,value:displayMeasure(m.low*actual,m.high*actual,m.unit)}));
