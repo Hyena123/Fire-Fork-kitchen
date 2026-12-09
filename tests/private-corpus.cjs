@@ -126,7 +126,7 @@ if (require.main === module) {
   for(const [,attrs,body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const src = /\bsrc="([^"]+)"/.exec(attrs)?.[1];
     if(src && /^https?:/.test(src)) continue;
-    vm.runInContext(src ? fs.readFileSync(path.join(__dirname,'..',src),'utf8') : body, app);
+    vm.runInContext(src ? fs.readFileSync(path.join(__dirname,'..',src.split('?')[0]),'utf8') : body, app);
   }
   const {values} = JSON.parse(fs.readFileSync(indexPath,'utf8'));
   const results = auditIndex(app,values,id=>JSON.parse(fs.readFileSync(path.join(docsPath,id+'.json'),'utf8')));
