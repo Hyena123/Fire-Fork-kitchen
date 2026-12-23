@@ -10,7 +10,12 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 // Run the shipped dashboard with a signed-out DOM and no network access.
 function dashboard() {
   const elements = new Map();
+  const classes = new Set();
   const document = {
+    body: { classList: {
+      toggle(name, on) { if (on) classes.add(name); else classes.delete(name); },
+      contains(name) { return classes.has(name); },
+    } },
     addEventListener() {},
     getElementById(id) {
       if (!elements.has(id)) elements.set(id, { classList: { toggle() {} }, replaceChildren() {} });
@@ -333,4 +338,26 @@ test('scaled shrimp cook renders fractions and keeps progress, source, report an
   assert.match(copied,/¼ tsp cumin/);assert.match(copied,/⅛ tsp coriander/);assert.match(copied,/1¾ tsp olive oil/);
   assert.match(copied,/saved draft/);assert.equal(opened,'https://chatgpt.com/');
   assert.equal(JSON.stringify(cook),before);
+});
+
+test('signed-out homepage explains read access before sign-in and isolates its sample', () => {
+  const app = dashboard();
+  const el = id => app.document.getElementById(id);
+  const page = el('main').innerHTML;
+  assert.ok(app.document.body.classList.contains('welcome'));
+  assert.match(page, /href="privacy.html"/);
+  assert.match(page, /read-only access to all Google Sheets and Docs[\s\S]+Sign in with Google/);
+  assert.match(page, /shared recipe index/);
+  assert.match(page, /type="checkbox"/);
+  assert.doesNotMatch(page, /data-step|toggle\(|localStorage/);
+  assert.equal(el('newCook').hidden, true);
+  app.connectGoogle();
+  assert.match(el('welcomeFeedback').textContent, /loading or was blocked/);
+  vm.runInContext("KEY = 'synthetic'; render()", app);
+  assert.equal(app.document.body.classList.contains('welcome'), false);
+  assert.match(el('main').innerHTML, /No active cooks/);
+  assert.equal(el('newCook').hidden, false);
+  vm.runInContext('KEY = null; render()', app);
+  assert.equal(el('main').innerHTML, page);
+  assert.match(html, /<meta name="google-site-verification"/);
 });
