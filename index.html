@@ -124,7 +124,7 @@ function connectGoogle(){
  const attempt=++authAttempt;
  const client=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:GOOGLE_SCOPES.join(' '),callback:async resp=>{
   if(attempt!==authAttempt)return;
-  if(resp?.error||!resp?.access_token){setGoogleStatus('Google sign-in did not complete: '+(resp?.error||'Access not granted'));return}
+  if(resp?.error||!resp?.access_token){setGoogleStatus('Google sign-in was not completed. Try again when you’re ready.');return}
   if(!google.accounts.oauth2.hasGrantedAllScopes(resp,...GOOGLE_SCOPES)){setGoogleStatus('Both read-only Google Sheets and Docs permissions are needed to load cookbook recipes.');return}
   dismissCookReport();remoteRecipes=[];document.getElementById('picker').close();
   oauthToken=resp.access_token;oauthExpiresAt=Date.now()+(Math.max(60,Number(resp.expires_in)||3600)-30)*1000;updateGoogleButtons();
