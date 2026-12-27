@@ -361,3 +361,82 @@ test('signed-out homepage explains read access before sign-in and isolates its s
   assert.equal(el('main').innerHTML, page);
   assert.match(html, /<meta name="google-site-verification"/);
 });
+
+test('qualified cook times retain their scope without making up a total', async () => {
+  const app = dashboard();
+  const inputs = [' 6–9 per batch ', '12 PER BATCH', '14', '4 - 6', '8-2 per batch', 'per batch', '3 per batch extra', '', '0'];
+  app.apiRead = async () => ({ values: [
+    ['Recipe','Google Doc','Cook Time (minutes)','Total Time (minutes)'],
+    ...inputs.map((value,i)=>['Sample','https://docs.google.com/document/d/test-'+i+'/edit',value,''])
+  ] });
+  await app.loadGoogleIndex();
+  const rows = vm.runInContext('remoteRecipes',app);
+  const expected = ['6–9 min per batch','12 min per batch','14 min','4–6 min','Not specified','Not specified','Not specified','Not specified','0 min'];
+  assert.equal(rows.length, expected.length);
+  rows.forEach((row,i)=>{
+    const html = app.renderRecipeTiming(JSON.parse(JSON.stringify(row)));
+    assert.ok(html.includes('<span>Cook</span><span>'+expected[i]+'</span>'), 'cook case '+i);
+    assert.match(html, /class="timing-total">Not specified</);
+  });
+  assert.equal(app.parseRecipeTime('6–9 per batch'),null);
+  assert.match(app.renderRecipeTiming({...rows[0],scaleInfo:{}}),/Original recipe time.*6–9 min per batch/);
+});
+
+test('a planning subheading retains its prose separately from ingredients and cooking actions', async () => {
+  const app = dashboard();
+  const doc = {tabs:[tab('Recipe',[
+    paragraph('Ingredients','HEADING_2'),
+    paragraph('2 cups rice','NORMAL_TEXT','a'),
+    paragraph('Batch planning','HEADING_3'),
+    paragraph([['Use '],['3 trays',true],[' <max>.']]),
+    paragraph('Leave space.'),
+    paragraph('Finish','HEADING_3'),
+    paragraph('1 lime','NORMAL_TEXT','b'),
+    paragraph('Equipment','HEADING_3'),paragraph('Pan'),
+    paragraph('Cooking steps','HEADING_2'),
+    paragraph('Stir.','NORMAL_TEXT','c'),paragraph('Stir.','NORMAL_TEXT','c')
+  ])]};
+  const lines=app.getGoogleDocLines(doc), parsed=app.parseRecipeLines(lines);
+  assert.deepEqual(Array.from(parsed.ingredients),['2 cups rice','1 lime']);
+  const html=app.renderIngredients(parsed);
+  assert.doesNotMatch(html, /Batch planning|3 trays/);
+  assert.match(app.renderPlanningNotes(parsed), /<h2>Batch planning<\/h2>.*Use <strong>3 trays<\/strong> &lt;max&gt;.*Leave space\./s);
+  assert.doesNotMatch(html, /<max>|Pan/);
+  assert.equal((html.match(/class="step"/g)||[]).length,2);
+  assert.equal(parsed.steps.length,2);
+  const old={...parsed,readerVersion:'2026-11-23-step-fix',ingredients:['2 cups rice','Use 3 trays <max>.','Leave space.','1 lime']};
+  delete old.batchNotes;
+  const cook={id:'cook-test',snapshot:old,done:[1],readings:[],started:1,notes:'draft'};
+  app.repairCookSnapshot(cook);
+  assert.deepEqual(Array.from(old.ingredients),['2 cups rice','1 lime']);
+  assert.deepEqual(Array.from(cook.done),[1]);
+  assert.equal(cook.notes,'draft');
+  old.timing={cook:[6,9],cookPerBatch:true};
+  app.fixture={active:cook.id,cooks:[cook]};
+  vm.runInContext("KEY='test';state=fixture",app);
+  app.document.body={classList:{add(){},remove(){}}};
+  app.document.getElementById('printCookReport').focus=()=>{};
+  await app.finishPDF();
+  const report=app.document.getElementById('printReport').innerHTML;
+  assert.match(report,/Batch planning.*3 trays.*Leave space\./s);
+  assert.match(report,/6–9 min per batch/);
+  let copied;
+  app.navigator={clipboard:{writeText:async s=>{copied=s;}}};
+  app.alert=()=>{};app.window.open=()=>{};
+  await app.handoff();
+  assert.match(copied,/Recipe ingredients: 2 cups rice; 1 lime\n/);
+  assert.match(copied,/Batch planning: Use 3 trays <max>\. Leave space\./);
+  assert.match(copied,/6–9 min per batch/);
+});
+
+test('a non-list ingredient remains visible, and a listed group is never treated as planning prose', () => {
+  const app=dashboard();
+  const parsed=app.parseRecipeLines(app.getGoogleDocLines({tabs:[tab('Recipe',[
+    paragraph('Ingredients','HEADING_2'),paragraph('Glaze','HEADING_3'),
+    paragraph('1 tsp syrup and 1 cup water'),paragraph('Batch planning','HEADING_3'),
+    paragraph('3 pears','NORMAL_TEXT','list'),paragraph('Cooking steps','HEADING_2'),
+    paragraph('Mix.','NORMAL_TEXT','actions')
+  ])]}));
+  assert.deepEqual(Array.from(parsed.ingredients),['1 tsp syrup and 1 cup water','3 pears']);
+  assert.match(app.renderIngredients(parsed),/1 tsp syrup and 1 cup water/);
+});
