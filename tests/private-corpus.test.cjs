@@ -43,6 +43,15 @@ test('offline corpus CLI boots the signed-out dashboard and checks a synthetic D
   assert.deepEqual(JSON.parse(good.stdout), [
     { row: 2, ingredients: 1, actions: 1, headings: 1, failures: [] }
   ]);
+  // Never make a malformed template pass by ignoring unlisted ingredients.
+  content.splice(2,0,paragraph('1 tsp syrup and 1 lime'));
+  const unlisted = run();
+  assert.equal(unlisted.status,1);
+  assert.ok(JSON.parse(unlisted.stdout)[0].failures.includes('ingredient count'));
+  content.splice(2,1,paragraph('1 tsp syrup','NORMAL_TEXT','items'),paragraph('1 lime','NORMAL_TEXT','items'));
+  const repaired = run();
+  assert.equal(repaired.status,0);
+  assert.equal(JSON.parse(repaired.stdout)[0].ingredients,3);
   content.pop();
   const bad = run();
   assert.equal(bad.status, 1, bad.stderr);
