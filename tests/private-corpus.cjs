@@ -121,7 +121,11 @@ if (require.main === module) {
   if (!indexPath || !docsPath) throw Error('Supply private Sheets values JSON and private Docs JSON directory.');
   const html = fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const element = { classList:{ toggle(){} }, replaceChildren(){} };
-  const document = {addEventListener(){},getElementById(){return element;}};
+  const document = {
+    body: { classList: { toggle(){} } },
+    addEventListener(){},
+    getElementById(){return element;}
+  };
   const app = vm.createContext({document,window:{addEventListener(){}}});
   for(const [,attrs,body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const src = /\bsrc="([^"]+)"/.exec(attrs)?.[1];
